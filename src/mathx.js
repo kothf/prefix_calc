@@ -97,7 +97,7 @@
           return { fn: k.id, a: arg };
         }
         if (vars.indexOf(k.id) >= 0) return { v: k.id };
-        if (CONSTS.hasOwnProperty(k.id)) return { num: CONSTS[k.id] };
+        if (CONSTS.hasOwnProperty(k.id)) return { num: CONSTS[k.id], c: k.id === 'pi' ? 'π' : k.id };
         throw new MathError('Unknown name ' + k.id + (vars.length ? '; use ' + vars.join(', ') : ''), k.pos);
       }
       throw new MathError('Unexpected ' + k.op, k.pos);
