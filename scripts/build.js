@@ -1,4 +1,4 @@
-// Builds two outputs from web/app.src.html + src/si.js + src/tools.js + src/natural.js + src/units.js + src/games.js:
+// Builds two outputs from web/app.src.html + src/si.js + src/tools.js + src/natural.js + src/units.js + src/games.js + src/codes.js:
 //   dist/app.html  – page fragment (no <html>/<head>), used for the claude.ai artifact preview
 //   dist/pwa/      – standalone installable PWA (index.html + manifest + service worker + icon), works offline
 const fs = require('fs');
@@ -10,7 +10,8 @@ const tools = fs.readFileSync(path.join(root, 'src/tools.js'), 'utf8');
 const nat = fs.readFileSync(path.join(root, 'src/natural.js'), 'utf8');
 const units = fs.readFileSync(path.join(root, 'src/units.js'), 'utf8');
 const games = fs.readFileSync(path.join(root, 'src/games.js'), 'utf8');
-const fragment = src.replace('/*__SI_JS__*/', () => core).replace('/*__TOOLS_JS__*/', () => tools).replace('/*__NAT_JS__*/', () => nat).replace('/*__UNITS_JS__*/', () => units).replace('/*__GAMES_JS__*/', () => games);
+const codes = fs.readFileSync(path.join(root, 'src/codes.js'), 'utf8');
+const fragment = src.replace('/*__SI_JS__*/', () => core).replace('/*__TOOLS_JS__*/', () => tools).replace('/*__NAT_JS__*/', () => nat).replace('/*__UNITS_JS__*/', () => units).replace('/*__GAMES_JS__*/', () => games).replace('/*__CODES_JS__*/', () => codes);
 const dist = path.join(root, 'dist');
 const pwa = path.join(dist, 'pwa');
 fs.mkdirSync(pwa, { recursive: true });
