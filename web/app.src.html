@@ -197,6 +197,9 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 .out-val .pfx { color: var(--prefix); }
 .out-note { font: 400 12px/1.2 var(--mono); color: var(--muted); white-space: nowrap; }
 .use { flex: none; font: 600 12px/1 var(--sans); color: var(--eq); background: transparent; border: 1px solid var(--res-line); border-radius: 8px; padding: 7px 9px; cursor: pointer; }
+.m-formula { flex-direction: column; align-items: stretch; gap: 4px; }
+.m-ftext { font: 600 19px/1.35 var(--mono); overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.m-formula .result-empty { padding: 0; }
 .result-empty { padding: 10px 0 8px; color: var(--muted); font-size: 14px; line-height: 1.4; }
 @media (max-width: 360px) { .out-note { display: none; } }
 .key:focus-visible, .chip:focus-visible, .eng:focus-visible, .seg button:focus-visible { outline: 2px solid var(--eq); outline-offset: 2px; }
@@ -622,6 +625,9 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 </script>
 <script>
 /*__MATHX_JS__*/
+</script>
+<script>
+/*__SYM_JS__*/
 </script>
 <script>
 /*__PROG_JS__*/
@@ -2063,6 +2069,12 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     }
     return r;
   }
+  // a formula on its own line: label above, selectable text below
+  function formula(label, text, empty) {
+    var r = h('div', 'out m-formula'); r.appendChild(h('span', 'out-label', label));
+    r.appendChild(text ? h('span', 'm-ftext', text) : h('span', 'result-empty', empty));
+    return r;
+  }
   // text field bound to st[group][key]; onChange re-runs the tab
   function field(group, key, label, opts) {
     opts = opts || {};
@@ -2192,7 +2204,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     },
     calculus: {
       modes: [['int', '∫ Integral'], ['der', 'd/dx Derivative']], key: 'calcMode',
-      hint: function () { return st.calcMode === 'int' ? 'Definite integral of f(x) from a to b (adaptive Simpson). Trig in radians.' : 'f(x), f′(x) and f″(x) at a point (central differences with Richardson extrapolation).'; },
+      hint: function () { return st.calcMode === 'int' ? 'Antiderivative F(x) where one exists, and the definite integral from a to b (leave a and b empty for F(x) only). Trig in radians.' : 'f′(x) and f″(x) as formulas, and their values at a point (leave x empty for formulas only). Trig in radians.'; },
       build: function (b) {
         var g = h('div', 'm-row'); g.appendChild(field('calculus', 'f', 'f(x)', { wide: true }));
         if (st.calcMode === 'int') { g.appendChild(field('calculus', 'a', 'From a')); g.appendChild(field('calculus', 'b', 'To b')); }
@@ -2200,13 +2212,24 @@ header h1 b { color: var(--prefix); font-weight: 600; }
         b.appendChild(g);
       },
       run: function () {
-        var s = st.calculus, f = M.compile(s.f), c = card('Result');
+        var s = st.calculus, f = M.compile(s.f), tree = M.parse(s.f, ['x']), c = card('Result');
+        function has(t) { return String(t || '').trim() !== ''; }
         if (st.calcMode === 'int') {
-          var a = num(s.a), bb = num(s.b), v = M.integrate(f, a, bb);
-          c.appendChild(row('∫ f(x) dx', v)); c.appendChild(row('Mean value on [a, b]', v / (bb - a)));
+          var F = SYM.integrate(tree);
+          c.appendChild(formula('∫ f(x) dx', F ? SYM.toString(F) + ' + C' : null,
+            'No antiderivative in elementary functions found' + (has(s.a) && has(s.b) ? '; the definite integral below is numeric.' : '.')));
+          if (has(s.a) && has(s.b)) {
+            var a = num(s.a), bb = num(s.b), v = M.integrate(f, a, bb);
+            c.appendChild(row('∫ from a to b', v)); c.appendChild(row('Mean value on [a, b]', v / (bb - a)));
+          }
         } else {
-          var x = num(s.x0);
-          c.appendChild(row('f(x)', f(x))); c.appendChild(row('f′(x)', M.derivative(f, x))); c.appendChild(row('f″(x)', M.derivative(f, x, 2)));
+          var d1 = SYM.derivative(tree), d2 = SYM.derivative(d1);
+          c.appendChild(formula('f′(x)', SYM.toString(d1))); c.appendChild(formula('f″(x)', SYM.toString(d2)));
+          if (has(s.x0)) {
+            var x = num(s.x0), v1 = SYM.evaluate(d1, x), v2 = SYM.evaluate(d2, x);
+            var lab = ' at x = ' + s.x0.trim();
+            c.appendChild(row('f(x)' + lab, f(x))); c.appendChild(row('f′(x)' + lab, isFinite(v1) ? v1 : M.derivative(f, x))); c.appendChild(row('f″(x)' + lab, isFinite(v2) ? v2 : M.derivative(f, x, 2)));
+          }
         }
         return c;
       }

@@ -189,7 +189,10 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
   ok((await mout()).includes('1.4142136') && (await mout()).includes('-1.4142136'), 'Math solve x² = 2');
   await p.click('#mTabs button[data-tab="calculus"]'); await p.click('#mModes button:text-is("∫ Integral")');
   await p.fill('#m-calculus-f', 'x^2'); await p.fill('#m-calculus-a', '0'); await p.fill('#m-calculus-b', '3'); await p.waitForTimeout(250);
-  ok((await mout()).includes('∫ f(x) dx9'), 'Math integral of x² from 0 to 3 = 9: ' + (await mout()).slice(0, 120));
+  ok((await mout()).includes('∫ f(x) dxx³/3 + C') && (await mout()).includes('∫ from a to b9'), 'Math integral of x²: x³/3 + C, 0…3 = 9: ' + (await mout()).slice(0, 120));
+  await p.click('#mModes button:text-is("d/dx Derivative")'); await p.fill('#m-calculus-f', 'x·sin(x)'); await p.waitForTimeout(250);
+  ok((await mout()).includes('f′(x)x·cos(x) + sin(x)'), 'Math derivative formula: ' + (await mout()).slice(0, 140));
+  await p.click('#mModes button:text-is("∫ Integral")');
   await p.click('#mTabs button[data-tab="stat"]'); await p.click('#mModes button:text-is("One list")');
   await p.fill('#m-stat-list', '2 4 4 4 5 5 7 9'); await p.waitForTimeout(250);
   ok((await mout()).includes('Std dev σ (population)2'), 'Math stat σ = 2');
