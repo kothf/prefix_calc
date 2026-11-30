@@ -177,6 +177,21 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
   const ov = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth); ok(!ov, 'no horizontal overflow');
   const eqBox = await p.locator('#mode-si .key.eq').boundingBox(); ok(eqBox.y + eqBox.height <= p.viewportSize().height, '= key visible without scroll');
   await unitsChecks(p, ok);
+  // Prog mode
+  await p.click('#modeTabs button[data-mode="prog"]');
+  const pk = async k => p.click(`#mode-prog .key:text-is("${k}")`);
+  await pk('AC'); await p.click('#pBases [data-b="hex"]'); await p.click('#pWord button[data-w="16"]'); await p.click('#pSign button[data-s="1"]');
+  for (const k of ['F', 'F', 'AND', '3', 'C']) await pk(k);
+  ok(await p.textContent('#pRes') === '3C', 'Prog: FF AND 3C = 3C, got ' + await p.textContent('#pRes'));
+  ok((await p.textContent('#pBases')).includes('60'), 'Prog: DEC row shows 60');
+  ok(await p.getAttribute('#mode-prog .key:text-is("7")', 'aria-disabled') === 'false', 'Prog: 7 allowed in HEX');
+  await p.click('#pBases [data-b="bin"]');
+  ok(await p.inputValue('#pExpr') === '111100' && await p.getAttribute('#mode-prog .key:text-is("7")', 'aria-disabled') === 'true', 'Prog: switching to BIN converts and disables 7');
+  await p.click('#pBits [data-bit="0"]'); ok(await p.inputValue('#pExpr') === '111101', 'Prog: tapping bit 0 flips it');
+  await p.click('#pBases [data-b="dec"]'); await pk('AC'); await pk('NOT'); await pk('0');
+  ok(await p.textContent('#pRes') === '-1', 'Prog: NOT 0 signed 16-bit = -1');
+  await p.click('#pSign button[data-s="0"]'); ok(await p.textContent('#pRes') === '65535', 'Prog: unsigned shows 65535, got ' + await p.textContent('#pRes'));
+  await p.click('#pSign button[data-s="1"]'); await p.click('#pWord button[data-w="32"]'); await pk('AC');
   await p.click('#modeTabs button[data-mode="si"]');
   // offline via service worker
   await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 5000 }).catch(() => {});
@@ -189,8 +204,17 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
   ok(eq2.y + eq2.height <= 568, 'iPhone SE: Calc = key fits ' + (eq2.y + eq2.height));
   await sm.click('#modeTabs button[data-mode="si"]'); const eq3 = await sm.locator('#mode-si .key.eq').boundingBox();
   ok(eq3.y + eq3.height <= 568, 'iPhone SE: SI = key fits ' + (eq3.y + eq3.height));
+  await sm.click('#modeTabs button[data-mode="prog"]');
+  for (const w of ['32', '64']) {
+    await sm.click(`#pWord button[data-w="${w}"]`); const eq4 = await sm.locator('#mode-prog .key.eq').boundingBox();
+    ok(eq4.y + eq4.height <= 568, `iPhone SE: Prog ${w}-bit = key fits ` + (eq4.y + eq4.height));
+  }
+  await sm.click('#pWord button[data-w="32"]');
   await sm.click('#modeTabs button[data-mode="units"]'); ok(!(await sm.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'iPhone SE: Units no overflow');
   const tabs = await sm.locator('.modebar').boundingBox(); ok(tabs.width <= 320, 'iPhone SE: mode bar fits');
+  await sm.click('#modeTabs button[data-mode="si"]');
+  const clr = await sm.locator('#clearHist').boundingBox(); ok(clr.x + clr.width <= 320, 'iPhone SE: Clear chip on screen ' + (clr.x + clr.width));
+  const e192 = await sm.locator('#seriesSeg button[data-s="E192"]').boundingBox(); ok(e192.x + e192.width <= 310, 'iPhone SE: E192 on screen ' + (e192.x + e192.width));
   await sm.screenshot({ path: require('path').join(require('os').tmpdir(), 'prefixcalc-se-units.png') });
   await sm.click('#modeTabs button[data-mode="si"]'); await sm.screenshot({ path: require('path').join(require('os').tmpdir(), 'prefixcalc-se.png') });
   await b.close(); srv.close();
