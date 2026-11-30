@@ -48,6 +48,7 @@ Spec: [FRS for the natural-display calculator](https://claude.ai/artifact/AcqSq5
   - ADC: Vref, bits, LSB (with ideal SNR); code ↔ voltage, with the code in hex and binary.
   - RF: wavelength with velocity factor; surface microstrip impedance by IPC-2141 (any one of w, h, t, εr, Z₀ empty).
   - Codes: resistor colour bands (4, 5, 6 bands, both ways), SMD resistor codes (103, 4R7, 1002, EIA-96 01C) and capacitor codes (104K, 4R7, 4n7), read and make.
+  - Complex: complex calculator with j, polar entry (10∠45), ∥ and ω = 2πf, results in rectangular and polar form and as an equivalent L or C; series and parallel RLC impedance with f₀ and Q.
   - Formulas that have no closed form for a field are solved numerically, so any one field can be left empty.
   - Derived values (current, power, τ, √(L/C)) are listed under "Also". Fields accept calculator input: `4k7`, `10n`, `4k7 || 10k`.
 - Haptic feedback on key press (all modes): Vibration API on Android, the system switch haptic on iOS 18+ (toggle with the Haptics button).
@@ -79,6 +80,7 @@ After the first launch the app works without internet.
 | `src/tools.js` | All Tools formulas and solvers (divider, filters, LED, op-amp, 555, R match, ADC, RF, …). Depends only on `si.js`. |
 | `src/codes.js` | Component markings: colour bands, SMD resistor codes, capacitor codes. Depends only on `si.js`. |
 | `src/prog.js` | Prog mode core: integer expressions with word size and two's complement, bit operations, base formatting (BigInt). |
+| `src/complex.js` | Complex numbers and impedance: expression parser with j, polar entry, ∥; series/parallel RLC. Depends only on `si.js`. |
 | `src/games.js` | Hidden logic games (Code, Flip, Slide). The same hidden panel (hold the Haptics button) also has Device info and About. About is also linked at the bottom of Tools. |
 | `test/*.test.js` | Unit tests (`node:test`). |
 | `test/e2e.js`, `test/e2e-calc.js` | Browser checks of the built app. |
