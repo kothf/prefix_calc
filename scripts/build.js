@@ -1,4 +1,4 @@
-// Builds two outputs from web/app.src.html + src/si.js + src/tools.js + src/natural.js + src/units.js + src/games.js + src/codes.js + src/prog.js + src/complex.js:
+// Builds two outputs from web/app.src.html + src/si.js + src/tools.js + src/natural.js + src/units.js + src/games.js + src/codes.js + src/prog.js + src/complex.js + src/mathx.js:
 //   dist/app.html  – page fragment (no <html>/<head>), used for the claude.ai artifact preview
 //   dist/pwa/      – standalone installable PWA (index.html + manifest + service worker + icon), works offline
 const fs = require('fs');
@@ -13,7 +13,8 @@ const games = fs.readFileSync(path.join(root, 'src/games.js'), 'utf8');
 const codes = fs.readFileSync(path.join(root, 'src/codes.js'), 'utf8');
 const prog = fs.readFileSync(path.join(root, 'src/prog.js'), 'utf8');
 const cplx = fs.readFileSync(path.join(root, 'src/complex.js'), 'utf8');
-const fragment = src.replace('/*__SI_JS__*/', () => core).replace('/*__TOOLS_JS__*/', () => tools).replace('/*__NAT_JS__*/', () => nat).replace('/*__UNITS_JS__*/', () => units).replace('/*__GAMES_JS__*/', () => games).replace('/*__CODES_JS__*/', () => codes).replace('/*__PROG_JS__*/', () => prog).replace('/*__CPLX_JS__*/', () => cplx);
+const mathx = fs.readFileSync(path.join(root, 'src/mathx.js'), 'utf8');
+const fragment = src.replace('/*__SI_JS__*/', () => core).replace('/*__TOOLS_JS__*/', () => tools).replace('/*__NAT_JS__*/', () => nat).replace('/*__UNITS_JS__*/', () => units).replace('/*__GAMES_JS__*/', () => games).replace('/*__CODES_JS__*/', () => codes).replace('/*__PROG_JS__*/', () => prog).replace('/*__CPLX_JS__*/', () => cplx).replace('/*__MATHX_JS__*/', () => mathx);
 const dist = path.join(root, 'dist');
 const pwa = path.join(dist, 'pwa');
 fs.mkdirSync(pwa, { recursive: true });

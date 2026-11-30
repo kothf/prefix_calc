@@ -182,6 +182,23 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
   const ov = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth); ok(!ov, 'no horizontal overflow');
   const eqBox = await p.locator('#mode-si .key.eq').boundingBox(); ok(eqBox.y + eqBox.height <= p.viewportSize().height, '= key visible without scroll');
   await unitsChecks(p, ok);
+  // Math mode
+  await p.click('#modeTabs button[data-mode="math"]');
+  const mout = () => p.textContent('#mBody');
+  await p.click('#mTabs button[data-tab="solve"]'); await p.fill('#m-solve-eq', 'x^2 = 2'); await p.waitForTimeout(250);
+  ok((await mout()).includes('1.4142136') && (await mout()).includes('-1.4142136'), 'Math solve x² = 2');
+  await p.click('#mTabs button[data-tab="calculus"]'); await p.click('#mModes button:text-is("∫ Integral")');
+  await p.fill('#m-calculus-f', 'x^2'); await p.fill('#m-calculus-a', '0'); await p.fill('#m-calculus-b', '3'); await p.waitForTimeout(250);
+  ok((await mout()).includes('∫ f(x) dx9'), 'Math integral of x² from 0 to 3 = 9: ' + (await mout()).slice(0, 120));
+  await p.click('#mTabs button[data-tab="stat"]'); await p.click('#mModes button:text-is("One list")');
+  await p.fill('#m-stat-list', '2 4 4 4 5 5 7 9'); await p.waitForTimeout(250);
+  ok((await mout()).includes('Std dev σ (population)2'), 'Math stat σ = 2');
+  await p.click('#mTabs button[data-tab="matrix"]'); await p.click('#mBody .modes button:text-is("3×3")'); await p.waitForTimeout(250);
+  ok((await mout()).includes('det A-1'), 'Math matrix det');
+  await p.click('#mTabs button[data-tab="bode"]'); await p.click('#mModes button:text-is("RC low-pass")'); await p.waitForTimeout(300);
+  ok((await mout()).includes('1.59155kHz') || (await mout()).includes('1.59154kHz') || (await mout()).includes('1.59153kHz'), 'Bode −3 dB at 1.59 kHz');
+  ok(await p.locator('#mBody canvas').count() === 2, 'Bode draws two plots');
+  await p.click('#mTabs button[data-tab="plot"]'); await p.waitForTimeout(250); ok(await p.locator('#mBody canvas').count() === 1, 'Plot draws');
   // Prog mode
   await p.click('#modeTabs button[data-mode="prog"]');
   const pk = async k => p.click(`#mode-prog .key:text-is("${k}")`);
