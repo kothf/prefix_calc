@@ -46,6 +46,7 @@ Spec: [FRS for the natural-display calculator](https://claude.ai/artifact/AcqSq5
   - R match: the value you need from two standard resistors in series or in parallel, best three of each.
   - ADC: Vref, bits, LSB (with ideal SNR); code ↔ voltage, with the code in hex and binary.
   - RF: wavelength with velocity factor; surface microstrip impedance by IPC-2141 (any one of w, h, t, εr, Z₀ empty).
+  - Codes: resistor colour bands (4, 5, 6 bands, both ways), SMD resistor codes (103, 4R7, 1002, EIA-96 01C) and capacitor codes (104K, 4R7, 4n7), read and make.
   - Formulas that have no closed form for a field are solved numerically, so any one field can be left empty.
   - Derived values (current, power, τ, √(L/C)) are listed under "Also". Fields accept calculator input: `4k7`, `10n`, `4k7 || 10k`.
 - Haptic feedback on key press (all modes): Vibration API on Android, the system switch haptic on iOS 18+ (toggle with the Haptics button).
@@ -75,6 +76,7 @@ After the first launch the app works without internet.
 | `src/natural.js` | Calc mode core: expression tree, cursor editing, exact evaluation (fractions, surds, π), result forms. No dependencies. |
 | `src/si.js` | SI mode: parser, evaluation, formatting, E-series. No dependencies. |
 | `src/tools.js` | All Tools formulas and solvers (divider, filters, LED, op-amp, 555, R match, ADC, RF, …). Depends only on `si.js`. |
+| `src/codes.js` | Component markings: colour bands, SMD resistor codes, capacitor codes. Depends only on `si.js`. |
 | `src/games.js` | Hidden logic games (Code, Flip, Slide). The same hidden panel (hold the Haptics button) also has Device info and About. About is also linked at the bottom of Tools. |
 | `test/*.test.js` | Unit tests (`node:test`). |
 | `test/e2e.js`, `test/e2e-calc.js` | Browser checks of the built app. |

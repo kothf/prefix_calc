@@ -146,6 +146,15 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
   await p.click('#toolTabs button[data-tab="adc"]'); await p.click('#toolModes button:text-is("Code ↔ voltage")');
   ok(await ph('#tf-adccode-code') === '= 2048', 'ADC code of half scale: ' + await ph('#tf-adccode-code'));
   ok((await p.textContent('#toolOut')).includes('0x800'), 'ADC code in hex');
+  await p.click('#toolTabs button[data-tab="codes"]'); await p.click('#toolModes button:text-is("Colour bands")');
+  await p.click('#toolModes ~ .fields .modes button:text-is("4 bands")');
+  await p.fill('#band-value', '10k');
+  ok(await p.inputValue('#band-0') === 'brown' && await p.inputValue('#band-1') === 'black' && await p.inputValue('#band-2') === 'orange', 'colour bands for 10k');
+  await p.selectOption('#band-2', 'red'); ok(await p.inputValue('#band-value') === '1k', 'changing a band updates the value');
+  await p.click('#toolModes button:text-is("SMD resistor")'); await p.fill('#smd-code', '01C');
+  ok((await p.textContent('#toolFields')).includes('EIA-96, 1 %'), 'EIA-96 code decoded');
+  await p.click('#toolModes button:text-is("Capacitor")'); await p.fill('#cap-value', '100n');
+  ok((await p.textContent('#toolFields')).includes('104'), 'capacitor 100n → 104');
   await p.click('#toolTabs button[data-tab="ohm"]'); await p.click('#toolModes button:text-is("Battery life")');
   ok(await ph('#tf-battery-hours') === '= 32 h', 'battery runtime: ' + await ph('#tf-battery-hours'));
   await p.click('#modeTabs button[data-mode="si"]');
