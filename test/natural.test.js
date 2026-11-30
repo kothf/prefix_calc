@@ -131,3 +131,21 @@ test('vertical moves between numerator and denominator', () => {
   e.vertical(1); assert.deepStrictEqual(e.path, [[0, 1]]);
   e.vertical(-1); assert.deepStrictEqual(e.path, [[0, 0]]);
 });
+
+test('constants evaluate and multiply implicitly', () => {
+  const S = N.sym;
+  const v = N.toNum(N.evaluate([S('2'), S('q')]));
+  assert.ok(Math.abs(v - 2 * 1.602176634e-19) < 1e-30);
+  const vt = N.toNum(N.evaluate([S('k'), S('×'), S('3'), S('0'), S('0'), S('÷'), S('q')]));
+  assert.ok(Math.abs(vt - 0.025852) < 1e-6);
+});
+test('Fix and Sci display', () => {
+  const t = row => N.rowToString(row);
+  assert.strictEqual(t(N.decimalRow(1 / 3, 10, { mode: 'fix', n: 2 })), '0.33');
+  assert.strictEqual(t(N.decimalRow(-0.001, 10, { mode: 'fix', n: 2 })), '0.00');
+  assert.strictEqual(t(N.decimalRow(2, 10, { mode: 'fix', n: 3 })), '2.000');
+  assert.ok(t(N.decimalRow(12345, 10, { mode: 'sci', n: 3 })).startsWith('1.23×10'));
+  assert.ok(t(N.decimalRow(9.996, 10, { mode: 'sci', n: 3 })).startsWith('1.00×10'));
+  const f = N.forms(N.evaluate([N.tpl('frac', [[N.sym('7')], [N.sym('3')]])]), { mixed: true });
+  assert.strictEqual(f.exact[0].v, '2'); assert.strictEqual(f.exact[1].t, 'frac');
+});

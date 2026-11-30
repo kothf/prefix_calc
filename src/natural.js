@@ -14,6 +14,23 @@
   var SLOTS = { frac: 2, pow: 1, sqrt: 1, root: 2, logb: 2, abs: 1, x10: 1 };
   var FUNCS = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'log', 'ln'];
   var VARS = ['A', 'B', 'C', 'D', 'E', 'F', 'X', 'Y', 'M'];
+  // Physical constants (CODATA 2018; exact where the SI defines them). Inserted as one symbol.
+  var CONSTS = {
+    'c₀': { v: 299792458, name: 'Speed of light', unit: 'm/s' },
+    'q': { v: 1.602176634e-19, name: 'Elementary charge', unit: 'C' },
+    'k': { v: 1.380649e-23, name: 'Boltzmann constant', unit: 'J/K' },
+    'h': { v: 6.62607015e-34, name: 'Planck constant', unit: 'J·s' },
+    'ε₀': { v: 8.8541878128e-12, name: 'Vacuum permittivity', unit: 'F/m' },
+    'μ₀': { v: 1.25663706212e-6, name: 'Vacuum permeability', unit: 'H/m' },
+    'Z₀': { v: 376.730313668, name: 'Impedance of free space', unit: 'Ω' },
+    'Vₜ': { v: 1.380649e-23 * 300 / 1.602176634e-19, name: 'Thermal voltage kT/q at 300 K', unit: 'V' },
+    'mₑ': { v: 9.1093837015e-31, name: 'Electron mass', unit: 'kg' },
+    'Nᴀ': { v: 6.02214076e23, name: 'Avogadro constant', unit: '1/mol' },
+    'R': { v: 8.314462618, name: 'Gas constant', unit: 'J/(mol·K)' },
+    'σ': { v: 5.670374419e-8, name: 'Stefan–Boltzmann constant', unit: 'W/(m²·K⁴)' },
+    'gₙ': { v: 9.80665, name: 'Standard gravity', unit: 'm/s²' }
+  };
+  function isName(v) { return v === 'π' || v === 'e' || v === 'Ans' || v === 'Ran#' || VARS.indexOf(v) >= 0 || CONSTS.hasOwnProperty(v); }
 
   function sym(v) { return { t: 's', v: v }; }
   function fn(v) { return { t: 'f', v: v }; }
@@ -70,7 +87,7 @@
       }
       return 0;
     }
-    if (it.t === 's' && (it.v === 'π' || it.v === 'e' || it.v === 'Ans' || it.v === 'Ran#' || VARS.indexOf(it.v) >= 0)) return j - 1;
+    if (it.t === 's' && isName(it.v)) return j - 1;
     if (isTpl(it) && it.t !== 'x10') return j - 1;
     return i === j ? i : j; // only postfix items before: not an operand
   }
@@ -466,7 +483,7 @@
       else if (it.t === 'pow') out.push({ k: 'pow', node: it });
       else if (it.t === 'x10') out.push({ k: 'x10', node: it });
       else if (isTpl(it)) out.push({ k: 'atom', node: it });
-      else if (it.v === 'π' || it.v === 'e' || it.v === 'Ans' || it.v === 'Ran#' || VARS.indexOf(it.v) >= 0) out.push({ k: 'name', v: it.v });
+      else if (isName(it.v)) out.push({ k: 'name', v: it.v });
       else out.push({ k: 'op', v: it.v });
       k++;
     }
@@ -482,6 +499,7 @@
     if (v === 'π') return flt(Math.PI, { pi: true });
     if (v === 'e') return flt(Math.E);
     if (v === 'Ran#') return exact(BigInt(Math.floor(Math.random() * 1000)), 1000n);
+    if (CONSTS.hasOwnProperty(v)) return flt(CONSTS[v].v);
     var stored = v === 'Ans' ? env.ans : env.vars && env.vars[v];
     return stored ? revive(stored) : fromInt(0);
   }
@@ -510,8 +528,17 @@
   function digitsRow(str) { return str.split('').map(function (c) { return sym(c === '-' ? '−' : c); }); }
 
   // Decimal with up to `sig` significant digits; scientific (mantissa ×10ⁿ) outside 1e-9 … 1e10.
-  function decimalRow(x, sig) {
+  // fmt: { mode: 'norm' | 'fix' | 'sci', n } — Fix n: n decimal places; Sci n: n significant digits, always ×10ⁿ.
+  function sciRow(x, n) {
+    if (x === 0) return digitsRow((0).toFixed(Math.max(0, n - 1))).concat([tpl('x10', [digitsRow('0')])]);
+    var e = Math.floor(Math.log10(Math.abs(x))), m = x / Math.pow(10, e);
+    if (Math.abs(Number(m.toFixed(n - 1))) >= 10) { m /= 10; e += 1; }
+    return digitsRow(m.toFixed(Math.max(0, n - 1))).concat([tpl('x10', [digitsRow(String(e))])]);
+  }
+  function decimalRow(x, sig, fmt) {
     sig = sig || 10;
+    if (fmt && fmt.mode === 'sci') return sciRow(x, Math.max(1, Math.min(10, fmt.n || 1)));
+    if (fmt && fmt.mode === 'fix' && Math.abs(x) < 1e10) return digitsRow(x.toFixed(Math.max(0, Math.min(9, fmt.n))).replace(/^-(0\.?0*)$/, '$1'));
     if (x === 0) return [sym('0')];
     var ax = Math.abs(x);
     var r = Number(x.toPrecision(sig));
@@ -575,7 +602,7 @@
   // Display forms of a value: { exact: row|null, decimal: row }. `exact` is null when the decimal is the only form.
   function forms(v, opts) {
     opts = opts || {};
-    var x = toNum(v), dec = decimalRow(x, opts.sig || 10), ex = null;
+    var x = toNum(v), dec = decimalRow(x, opts.sig || 10, opts.fmt), ex = null;
     if (isExact(v)) {
       if (v.d !== 1n && digits(v.n) <= 10 && digits(v.d) <= 10) {
         var sign = v.n < 0n ? -1 : 1, n = babs(v.n);
@@ -610,7 +637,7 @@
   }
 
   var api = {
-    Editor: Editor, sym: sym, fn: fn, tpl: tpl, isTpl: isTpl, SLOTS: SLOTS, FUNCS: FUNCS, VARS: VARS,
+    Editor: Editor, sym: sym, fn: fn, tpl: tpl, isTpl: isTpl, SLOTS: SLOTS, FUNCS: FUNCS, VARS: VARS, CONSTS: CONSTS, isName: isName,
     evaluate: evaluate, forms: forms, eng: eng, decimalRow: decimalRow, toNum: toNum, isExact: isExact,
     freeze: freeze, revive: revive, toText: toText, rowToString: rowToString, fnLabel: fnLabel,
     add: add, sub: sub, CalcError: CalcError, MSG: MSG, operandStart: operandStart

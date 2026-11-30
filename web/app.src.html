@@ -270,6 +270,24 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 .varpanel { position: absolute; inset: 0; z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: grid;
   grid-template-columns: repeat(3, 1fr); gap: 5px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 .varpanel[hidden] { display: none; }
+.constpanel, .fmtpanel { overflow-y: auto; align-content: start; grid-auto-rows: max-content; }
+.constpanel { grid-template-columns: repeat(2, 1fr); }
+.varpanel.constpanel button.v { min-height: 30px; }
+.varpanel.constpanel button.v { font: 400 11.5px/1.2 var(--sans); padding: 6px; }
+.varpanel.constpanel button.v b { font: 600 15px/1 var(--sans); font-style: normal; display: inline-block; min-width: 26px; }
+.fmtpanel { grid-template-columns: 1fr; align-content: start; }
+.fmt-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.varpanel .fmt-modes button.v { white-space: normal; font: 400 11px/1.25 var(--sans); padding: 8px 6px; }
+.varpanel .fmt-modes button.v b { display: block; font-style: normal; margin: 0 0 3px; }
+.fmt-modes button.v.sel { border-color: var(--eq); color: var(--eq); }
+.fmt-digits { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.fmt-digits[hidden] { display: none; }
+.fmt-digits .fmt-q { grid-column: 1 / -1; font: 500 12px/1.2 var(--sans); color: var(--muted); }
+.fmt-digits { display: grid !important; grid-template-columns: repeat(10, 1fr); gap: 3px !important; }
+.fmt-digits[hidden] { display: none !important; }
+.fmt-digits .chip { padding: 8px 0; font-size: 13px; color: var(--fg); border-radius: 8px; }
+.fmt-digits .chip[hidden] { display: none; }
+.ind-btn.on { color: var(--eq); border-color: var(--eq); }
 .varpanel .vp-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; font: 600 12px/1 var(--sans); color: var(--muted); }
 .varpanel button.v { border: 1px solid var(--line); background: var(--key); color: var(--fg); border-radius: 8px; font: 500 13px/1.1 var(--mono); padding: 4px 6px; text-align: left; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .varpanel button.v b { font: italic 600 15px/1 var(--sans); margin-right: 6px; }
@@ -278,7 +296,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 @media (max-height: 760px) { .key.f { padding-top: 8px; } .nat-in { padding: 2px; } .nat { font-size: 24px; } .cres > .nat { font-size: 26px; } .key .sl { top: 2px; } #cDisplay { gap: 3px; padding-block: 6px; } .cfoot { min-height: 28px; padding-top: 4px; } }
 @media (max-height: 680px) { .key.f { padding-top: 8px; font-size: 14px; } .key .sl { font-size: 8.5px; top: 2px; } .nat { font-size: 23px; } .cres > .nat { font-size: 27px; } }
 @media (max-height: 600px) { .key.f { padding-top: 7px; font-size: 13px; } .ckeys .key { font-size: 18px; } .chist { min-height: 0; } .nat { font-size: 20px; } .cres > .nat { font-size: 22px; } .fkeys { gap: 4px; } .ckeys { gap: 4px; } .shell .app { gap: 5px; padding-block: 5px; } .modebar { padding-top: 5px; } .modetabs button { padding: 6px 11px; } .cfoot { min-height: 24px; } .ind-btn { padding: 3px 5px; } }
-@media (max-width: 380px) { .modetabs button { padding-inline: 8px; } }
+@media (max-width: 440px) { .modetabs button { padding-inline: 8px; } #clearHist { font-size: 0; padding-inline: 8px; } #clearHist::before { content: "✕"; font-size: 12px; } .modebar { gap: 6px; } }
 @media (max-width: 360px) { .modetabs button { padding-inline: 5px; font-size: 12px; } .modebar { gap: 4px; padding-inline: 8px; } .modebar button.ind-btn, #hapticBtn, #clearHist { padding-inline: 7px; }
   #clearHist { font-size: 0; } #clearHist::before { content: "✕"; font-size: 12px; } }
 #seriesSeg { flex: none; } #eval { min-width: 0; }
@@ -401,7 +419,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     <div class="cres" id="cRes" role="status" title="Tap to copy"></div>
     <div class="cfoot">
       <div class="ind">
-        <button class="ind-btn" id="angleBtn" title="Angle unit: tap to change">DEG</button>
+        <button class="ind-btn" id="angleBtn" title="Angle unit: tap to change">DEG</button><button class="ind-btn" id="fmtBtn" title="Number format: Norm, Fix or Sci">NORM</button>
         <span class="flag" id="indS" hidden>SHIFT</span><span class="flag" id="indH" hidden>HYP</span><span class="flag" id="indSto" hidden>STO</span>
       </div>
       <div class="calt" id="cAlt"></div>
@@ -668,8 +686,10 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   var ed = new N.Editor(store.get('calc:expr', FIRST));
   var st = {
     angle: store.get('angle', 'deg'), shift: false, hyp: false, done: false, showDec: false, eng: null,
-    value: null, error: null, vars: store.get('vars', {}), history: store.get('calc:history', null), varMode: null
+    value: null, error: null, vars: store.get('vars', {}), history: store.get('calc:history', null), varMode: null,
+    fmt: store.get('calc:fmt', { mode: 'norm', n: 2 }), mixed: store.get('calc:mixed', false)
   };
+  function fopts() { return { fmt: st.fmt, mixed: st.mixed }; }
   if (!st.history) {
     // first launch: two examples that show what natural display does
     st.history = [
@@ -723,7 +743,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
         if (v === '(' || v === ')') return h('span', 'paren', v);
         if (v === 'nCr' || v === 'nPr') return h('span', 'comb', v === 'nCr' ? 'C' : 'P');
         if (v === 'Ans' || v === 'Ran#') return h('span', 'ans', v);
-        if (v === 'π' || v === 'e') return h('span', 'const', v);
+        if (v === 'π' || v === 'e' || N.CONSTS[v]) return h('span', 'const', v);
         if (/^[+−×÷]$/.test(v)) return h('span', 'op', v);
         if (N.VARS.indexOf(v) >= 0) return h('span', 'var', v);
         return h('span', 'sym', v);
@@ -808,6 +828,8 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     if (caret) caret.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     $('indS').hidden = !st.shift; $('indH').hidden = !st.hyp;
     $('angleBtn').textContent = st.angle.toUpperCase();
+    $('fmtBtn').textContent = st.fmt.mode === 'norm' ? 'NORM' : st.fmt.mode.toUpperCase() + ' ' + st.fmt.n;
+    $('fmtBtn').classList.toggle('on', st.fmt.mode !== 'norm');
     $('cFKeys').classList.toggle('shift-on', st.shift);
     document.querySelectorAll('#cFKeys .key.shift').forEach(function (k) { k.setAttribute('aria-pressed', String(st.shift)); });
     document.querySelectorAll('#cFKeys .key.hyp').forEach(function (k) { k.setAttribute('aria-pressed', String(st.hyp)); });
@@ -824,7 +846,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
       resEl.classList.add('err'); resEl.appendChild(h('span', 'nat', st.error.message));
       return;
     }
-    var x = N.toNum(st.value), f = N.forms(st.value), row, badge = null;
+    var x = N.toNum(st.value), f = N.forms(st.value, fopts()), row, badge = null;
     if (st.eng != null) { var g = N.eng(x, st.eng); row = g.row; badge = g.prefix; }
     else row = f.exact && !st.showDec ? f.exact : f.decimal;
     var m = mathEl(row); resEl.appendChild(m); scaleParens(m);
@@ -850,7 +872,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
       row.title = 'Tap to insert the result, hold to edit the expression';
       var a = h('span', 'h-expr'), b = h('span', 'h-val');
       a.appendChild(mathEl(item.tree));
-      var f = N.forms(N.revive(item.v));
+      var f = N.forms(N.revive(item.v), { mixed: st.mixed });
       b.appendChild(mathEl(f.exact || f.decimal));
       row.appendChild(a); row.appendChild(b);
       var timer = null, longFired = false;
@@ -913,9 +935,9 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     { a: 'sym:(', l: '(', s: 'tpl:abs', sl: 'Abs' }, { a: 'sym:)', l: ')' },
     { a: 'tpl:inv', l: 'x⁻¹', s: 'sym:!', sl: 'x!' },
 
-    { a: 'hyp', l: 'hyp', c: 'hyp' }, { a: 'sym:π', l: 'π', s: 'sym:e', sl: 'e' },
+    { a: 'hyp', l: 'hyp', c: 'hyp', s: 'const', sl: 'CONST' }, { a: 'sym:π', l: 'π', s: 'sym:e', sl: 'e' },
     { a: 'sym:nCr', l: 'nCr', s: 'sym:nPr', sl: 'nPr' }, { a: 'sym:%', l: '%', s: 'sym:Ran#', sl: 'Ran#' },
-    { a: 'sd', l: 'S⇔D', aria: 'Switch exact and decimal' }, { a: 'eng', l: 'ENG', s: 'engl', sl: '←ENG' }
+    { a: 'sd', l: 'S⇔D', aria: 'Switch exact and decimal', s: 'mixed', sl: 'a<sup>b</sup>/<sub>c</sub>' }, { a: 'eng', l: 'ENG', s: 'engl', sl: '←ENG' }
   ];
   var NKEYS = [
     { a: 'sym:7', l: '7' }, { a: 'sym:8', l: '8' }, { a: 'sym:9', l: '9' }, { a: 'bs', l: '⌫', c: 'fn', aria: 'Delete' }, { a: 'ac', l: 'AC', c: 'fn ac' },
@@ -963,6 +985,8 @@ header h1 b { color: var(--prefix); font-weight: 600; }
       case 'engl': if (st.value) { st.eng = st.eng == null ? 0 : st.eng - 1; render(); } return;
       case 'var': openVars(null); return;
       case 'sto': openVars('sto'); return;
+      case 'const': openConsts(); return;
+      case 'mixed': st.mixed = !st.mixed; store.set('calc:mixed', st.mixed); PC.toast(st.mixed ? 'Fractions as mixed numbers: 2 1/3' : 'Fractions as improper: 7/3'); renderHistory(); render(); return;
     }
     // input keys: after "=" an operator continues from Ans, anything else starts a new line
     if (st.done) {
@@ -1026,6 +1050,51 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     $('cFKeys').appendChild(panel);
   }
   function closeVars() { if (panel) panel.remove(); panel = null; st.varMode = null; $('indSto').hidden = true; }
+  function openConsts() {
+    closeVars();
+    panel = h('div', 'varpanel constpanel'); panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Constants');
+    var head = h('div', 'vp-head'); head.appendChild(h('span', null, 'Constants, tap to insert'));
+    var close = h('button', 'chip', 'Close'); close.addEventListener('click', function () { PC.buzz(); closeVars(); });
+    head.appendChild(close); panel.appendChild(head);
+    Object.keys(N.CONSTS).forEach(function (k) {
+      var c = N.CONSTS[k], b = h('button', 'v');
+      b.title = c.name + ' = ' + c.v.toPrecision(10) + ' ' + c.unit; b.setAttribute('aria-label', c.name);
+      b.appendChild(h('b', null, k)); b.appendChild(document.createTextNode(c.name));
+      b.addEventListener('click', function () { PC.buzz(); closeVars(); run('sym:' + k); });
+      panel.appendChild(b);
+    });
+    $('cFKeys').appendChild(panel);
+  }
+  function openFmt() {
+    closeVars();
+    panel = h('div', 'varpanel fmtpanel'); panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Number format');
+    var head = h('div', 'vp-head'); head.appendChild(h('span', null, 'Number format for decimals'));
+    var close = h('button', 'chip', 'Close'); close.addEventListener('click', function () { PC.buzz(); closeVars(); });
+    head.appendChild(close); panel.appendChild(head);
+    function set(mode, n) { st.fmt = { mode: mode, n: n }; store.set('calc:fmt', st.fmt); PC.buzz(); closeVars(); render(); }
+    var modes = h('div', 'fmt-modes');
+    [['norm', 'Norm', 'automatic'], ['fix', 'Fix', 'decimals'], ['sci', 'Sci', 'digits']].forEach(function (m) {
+      var b = h('button', 'v' + (st.fmt.mode === m[0] ? ' sel' : ''));
+      b.appendChild(h('b', null, m[1])); b.appendChild(document.createTextNode(m[2]));
+      b.addEventListener('click', function () {
+        if (m[0] === 'norm') return set('norm', st.fmt.n);
+        pending = m[0]; modes.querySelectorAll('button').forEach(function (x) { x.classList.toggle('sel', x === b); });
+        digits.hidden = false; digits.querySelector('.fmt-q').textContent = m[0] === 'fix' ? 'Decimal places:' : 'Significant digits:';
+        digits.querySelectorAll('button').forEach(function (x) { x.hidden = m[0] === 'sci' ? x.dataset.n === '0' : x.dataset.n === '10'; });
+      });
+      modes.appendChild(b);
+    });
+    var pending = null, digits = h('div', 'fmt-digits'); digits.hidden = true;
+    digits.appendChild(h('span', 'fmt-q', ''));
+    for (var i = 0; i <= 10; i++) (function (n) {
+      var b = h('button', 'chip', String(n)); b.dataset.n = n;
+      b.addEventListener('click', function () { set(pending, n); });
+      digits.appendChild(b);
+    })(i);
+    panel.appendChild(modes); panel.appendChild(digits);
+    $('cFKeys').appendChild(panel);
+  }
+  $('fmtBtn').addEventListener('click', function () { PC.buzz(); if (panel && panel.classList.contains('fmtpanel')) closeVars(); else openFmt(); });
   function currentValue() { compute(); return st.value || (PC.ans ? N.revive(PC.ans) : null); }
   function store1(name, v, how) {
     if (!v) { PC.toast('Nothing to store yet'); return; }

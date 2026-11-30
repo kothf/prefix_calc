@@ -60,5 +60,19 @@ module.exports = async function calcChecks(p, ok) {
   // history
   ok(await p.locator('#cHistory .h-item').count() >= 5, 'history keeps = lines');
   await k('ac'); await p.locator('#cHistory .h-item').last().click(); ok(await res() === '74', 'history tap inserts exact value');
+  // mixed fractions (SHIFT S⇔D)
+  await k('ac'); await digits('7'); await k('tpl:frac'); await digits('3'); await k('eq');
+  await k('shift'); await k('sd'); ok(await res() === '213', 'mixed fraction 7/3 → 2 1/3: ' + await res());
+  await k('shift'); await k('sd'); ok(await res() === '73', 'improper again: ' + await res());
+  // constants (SHIFT hyp = CONST)
+  await k('ac'); await digits('2'); await k('shift'); await k('hyp'); await p.click('.constpanel button.v:has(b:text-is("q"))');
+  ok((await res()).startsWith('3.204353268×10'), '2q = 3.204e-19: ' + await res());
+  // Fix / Sci
+  await k('ac'); await digits('2'); await k('tpl:frac'); await digits('3'); await k('eq'); await k('sd');
+  await p.click('#fmtBtn'); await p.click('.fmt-modes button:has(b:text-is("Fix"))'); await p.click('.fmt-digits button[data-n="3"]');
+  ok(await res() === '0.667' && await p.textContent('#fmtBtn') === 'FIX 3', 'Fix 3: ' + await res());
+  await p.click('#fmtBtn'); await p.click('.fmt-modes button:has(b:text-is("Sci"))'); await p.click('.fmt-digits button[data-n="2"]');
+  ok(await res() === '6.7×10−1', 'Sci 2: ' + await res());
+  await p.click('#fmtBtn'); await p.click('.fmt-modes button:has(b:text-is("Norm"))');
   await k('ac');
 };
