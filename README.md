@@ -15,6 +15,9 @@ The mode bar at the top switches between:
   - Functions: sin, cos, tan and inverses, hyperbolic (hyp), log, ln, x!, nCr, nPr, %, Ran#, π, e.
   - Cursor: ◀ ▶ ▲ ▼, tap on the expression, or swipe. ⌫ right after a template steps into it; at the start of a slot it removes the template and keeps its contents.
   - Ans, variables A–F, X, Y, M (VAR inserts, SHIFT VAR = STO stores the result, M+ / M−). DEG / RAD / GRA.
+  - Number format (button next to DEG): Norm, Fix 0–9 decimal places, Sci 1–10 significant digits.
+  - SHIFT S⇔D switches fractions between improper (7/3) and mixed (2 1/3).
+  - SHIFT hyp = CONST: physical constants (c₀, q, k, h, ε₀, μ₀, Z₀, Vₜ = kT/q, mₑ, Nᴀ, R, σ, gₙ), inserted as symbols: 2q, k×300÷q.
   - ENG shows the result with an exponent that is a multiple of 3 and its SI letter; the `SI … →` button sends the value to the SI mode.
   - School precedence: −2² = −4, 1÷2π = 1/(2π).
 - **SI**: the SI-prefix calculator (details below).
