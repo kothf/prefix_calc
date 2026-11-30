@@ -67,6 +67,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 .seg button { border: 0; background: transparent; color: var(--muted); font: 500 12px/1 var(--mono); padding: 6px 8px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
 #eval { font: 400 14px/1.2 var(--mono); text-align: right; }
+#seriesSeg button { padding: 6px 4px; font-size: 11px; }
 #eval .pct { color: var(--muted); }
 
 .keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
@@ -93,7 +94,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 .sheet-head h2 { margin: 0; font: 600 20px/1.2 var(--sans); outline: none; }
 .done { font: 600 15px/1 var(--sans); color: var(--eq); background: transparent; border: 0; padding: 8px 4px; cursor: pointer; }
 .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.tabs button { border: 0; background: transparent; color: var(--muted); font: 500 13px/1 var(--sans); padding: 10px 4px; cursor: pointer; }
+.tabs button { border: 0; box-shadow: inset -1px -1px 0 var(--line); margin: 0 -1px -1px 0; background: transparent; color: var(--muted); font: 500 13px/1 var(--sans); padding: 10px 4px; cursor: pointer; }
 .tabs button[aria-selected="true"] { background: var(--fg); color: var(--bg); }
 .tool-hint { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .modes { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -383,7 +384,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     <div class="alts" id="alts"></div>
     <div class="eser">
       <div class="seg" id="seriesSeg">
-        <button data-s="E12">E12</button><button data-s="E24" aria-pressed="true">E24</button><button data-s="E96">E96</button>
+        <button data-s="E6">E6</button><button data-s="E12">E12</button><button data-s="E24" aria-pressed="true">E24</button><button data-s="E48">E48</button><button data-s="E96">E96</button><button data-s="E192">E192</button>
       </div>
       <div id="eval"></div>
     </div>
@@ -434,7 +435,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
       <h2 id="toolsTitle" class="sr-only" tabindex="-1">Tools</h2>
     </div>
     <div class="tabs" role="tablist" id="toolTabs">
-      <button role="tab" data-tab="divider">Divider</button><button role="tab" data-tab="rc">RC / LC</button><button role="tab" data-tab="led">LED</button><button role="tab" data-tab="ohm">Ohm</button>
+      <button role="tab" data-tab="divider">Divider</button><button role="tab" data-tab="rc">RC / RL</button><button role="tab" data-tab="led">LED</button><button role="tab" data-tab="ohm">Power</button><button role="tab" data-tab="opamp">Op-amp</button><button role="tab" data-tab="t555">555</button><button role="tab" data-tab="match">R match</button><button role="tab" data-tab="adc">ADC</button><button role="tab" data-tab="rf">RF</button>
     </div>
     <div class="modes" id="toolModes" role="group" aria-label="What to calculate"></div>
     <p class="tool-hint" id="toolHint"></p>
@@ -1256,7 +1257,13 @@ header h1 b { color: var(--prefix); font-weight: 600; }
       { id: 'xc', label: 'X_C', solver: 'xc', hint: 'Capacitor reactance X_C = 1/(2πfC). Leave empty the value to find.',
         fields: [['f', 'Frequency f', 'Hz', '1k'], ['c', 'C', 'F', '10n'], ['x', 'X_C', 'Ω', '']] },
       { id: 'xl', label: 'X_L', solver: 'xl', hint: 'Inductor reactance X_L = 2πfL. Leave empty the value to find.',
-        fields: [['f', 'Frequency f', 'Hz', '1k'], ['l', 'L', 'H', '10µ'], ['x', 'X_L', 'Ω', '']] }
+        fields: [['f', 'Frequency f', 'Hz', '1k'], ['l', 'L', 'H', '10µ'], ['x', 'X_L', 'Ω', '']] },
+      { id: 'rl', label: 'RL filter', solver: 'rl', hint: 'Cutoff fc = R/(2πL), τ = L/R. Leave empty the value to find.',
+        fields: [['r', 'R', 'Ω', '1k'], ['l', 'L', 'H', '10m'], ['fc', 'Cutoff fc', 'Hz', '']] },
+      { id: 'rccharge', label: 'RC charge', solver: 'rccharge', hint: 'V(t) = Vs·(1 − e^(−t/RC)), starting from 0 V. Leave empty the value to find, for example t to reach a voltage.',
+        fields: [['r', 'R', 'Ω', '10k'], ['c', 'C', 'F', '10µ'], ['vs', 'Supply Vs', 'V', '5'], ['t', 'Time t', 's', '100m'], ['v', 'V(t)', 'V', '']] },
+      { id: 'rcdischarge', label: 'RC discharge', solver: 'rcdischarge', hint: 'V(t) = V0·e^(−t/RC). Leave empty the value to find.',
+        fields: [['r', 'R', 'Ω', '10k'], ['c', 'C', 'F', '10µ'], ['v0', 'Start V0', 'V', '5'], ['t', 'Time t', 's', '100m'], ['v', 'V(t)', 'V', '']] }
     ] },
     led: { modes: [
       { id: 'led', label: 'LED resistor', solver: 'led', hint: 'R = (Vs − Vf) / I. Leave empty the value to find. A calculated R is rounded up to the selected series.',
@@ -1264,7 +1271,39 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     ] },
     ohm: { modes: [
       { id: 'ohm', label: "Ohm's law", solver: 'ohm', hint: 'Fill in any two of V, I, R and P. The two empty fields are calculated.',
-        fields: [['v', 'Voltage V', 'V', '5'], ['i', 'Current I', 'A', ''], ['r', 'Resistance R', 'Ω', '1k'], ['p', 'Power P', 'W', '']] }
+        fields: [['v', 'Voltage V', 'V', '5'], ['i', 'Current I', 'A', ''], ['r', 'Resistance R', 'Ω', '1k'], ['p', 'Power P', 'W', '']] },
+      { id: 'battery', label: 'Battery life', solver: 'battery', hint: 'Runtime = capacity × usable % / load current. 2000 mAh is 2000m (Ah). Use 70–80 % for real cells. Leave empty the value to find.',
+        fields: [['cap', 'Capacity', 'Ah', '2000m'], ['use', 'Usable', '%', '80'], ['i', 'Load current', 'A', '50m'], ['hours', 'Runtime', 'h', '']] }
+    ] },
+    opamp: { modes: [
+      { id: 'noninv', label: 'Non-inverting', solver: 'noninv', hint: 'Gain = 1 + Rf/Rg. Leave empty the value to find. Leave Rf and Rg both empty to pick a standard pair (Rg near 10k).',
+        fields: [['gain', 'Gain', '×', '11'], ['rf', 'Rf, feedback', 'Ω', ''], ['rg', 'Rg, to ground', 'Ω', '']] },
+      { id: 'inv', label: 'Inverting', solver: 'inv', hint: 'Gain = −Rf/Rin; enter the gain without the minus. Leave Rf and Rin both empty to pick a standard pair.',
+        fields: [['gain', 'Gain |G|', '×', '4.7'], ['rf', 'Rf, feedback', 'Ω', ''], ['rin', 'Rin, input', 'Ω', '']] },
+      { id: 'reg', label: 'LM317 / feedback', solver: 'reg', hint: 'Adjustable regulator: Vout = Vref·(1 + R2/R1), R1 from OUT to ADJ. LM317 Vref = 1.25 V. Leave R1 and R2 both empty to pick a pair (R1 near 240 Ω).',
+        fields: [['vref', 'Vref', 'V', '1.25'], ['vout', 'Vout', 'V', '5'], ['r1', 'R1, OUT–ADJ', 'Ω', '240'], ['r2', 'R2, ADJ–GND', 'Ω', '']] }
+    ] },
+    t555: { modes: [
+      { id: 'astable', label: 'Astable', solver: 'astable', hint: '555 oscillator: f = 1/(ln2·(R1 + 2R2)·C). Duty cycle is above 50 %. Leave empty the value to find.',
+        fields: [['r1', 'R1', 'Ω', '1k'], ['r2', 'R2', 'Ω', '10k'], ['c', 'C', 'F', '100n'], ['f', 'Frequency f', 'Hz', '']] },
+      { id: 'mono', label: 'Monostable', solver: 'mono', hint: '555 one-shot: pulse t = ln3·R·C ≈ 1.1·R·C. Leave empty the value to find.',
+        fields: [['r', 'R', 'Ω', '100k'], ['c', 'C', 'F', '10µ'], ['t', 'Pulse t', 's', '']] }
+    ] },
+    match: { modes: [
+      { id: 'match', label: 'Two resistors', solver: 'match', hint: 'The value you need from two standard resistors in series or in parallel, using the series selected in SI mode.',
+        fields: [['target', 'Resistance you need', 'Ω', '4.07k']] }
+    ] },
+    adc: { modes: [
+      { id: 'adc', label: 'Resolution', solver: 'adc', hint: 'LSB = Vref / 2ᴺ. Leave empty the value to find; for bits you get the smallest ADC that is fine enough.',
+        fields: [['vref', 'Vref', 'V', '3.3'], ['bits', 'Bits N', 'bit', '12'], ['lsb', 'LSB', 'V', '']] },
+      { id: 'adccode', label: 'Code ↔ voltage', solver: 'adccode', hint: 'Code = floor(Vin / Vref · 2ᴺ). Leave empty the value to find.',
+        fields: [['vref', 'Vref', 'V', '3.3'], ['bits', 'Bits N', 'bit', '12'], ['vin', 'Vin', 'V', '1.65'], ['code', 'Code', '', '']] }
+    ] },
+    rf: { modes: [
+      { id: 'wavelength', label: 'Wavelength', solver: 'wavelength', hint: 'λ = c·VF / f. VF is 1 in air, about 0.66 in solid PE coax. Leave empty the value to find.',
+        fields: [['f', 'Frequency f', 'Hz', '433M'], ['vf', 'Velocity factor', '', '1'], ['lambda', 'Wavelength λ', 'm', '']] },
+      { id: 'microstrip', label: 'Microstrip', solver: 'microstrip', hint: 'Surface microstrip, IPC-2141: Z₀ = 87/√(εr + 1.41)·ln(5.98h/(0.8w + t)). Lengths in m: 0.2m = 0.2 mm. FR-4 εr ≈ 4.3. Leave empty the value to find.',
+        fields: [['w', 'Trace width w', 'm', ''], ['h', 'Height above plane h', 'm', '0.2m'], ['t', 'Copper t', 'm', '35µ'], ['er', 'εr', '', '4.3'], ['z0', 'Impedance Z₀', 'Ω', '50']] }
     ] }
   };
   var tool = store.get('tool', 'divider');
@@ -1289,7 +1328,15 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     if (msg) { inp.setAttribute('aria-invalid', 'true'); err.textContent = msg + '. Example: 4k7, 10n, 3.3'; err.hidden = false; }
     else { inp.removeAttribute('aria-invalid'); err.textContent = ''; err.hidden = true; }
   }
-  function fmtValue(v, unit) { return unit ? SI.format(v, 4) + unit : String(Number(v.toPrecision(4))); }
+  // Units shown without SI prefixes (0.5 h, not 500 mh)
+  var PLAIN = { '': 1, '×': 1, '%': 1, 'dB': 1, 'bit': 1, 'h': 1, 'd': 1 };
+  function plainNum(v) { return String(Number(v.toPrecision(4))); }
+  function fmtValue(v, unit) {
+    if (unit === 'hex') return '0x' + Math.round(v).toString(16).toUpperCase();
+    if (unit === 'bin') return Math.round(v).toString(2);
+    if (PLAIN[unit]) return plainNum(v) + (unit && unit !== 'bit' ? (unit === '×' || unit === '%' ? '' : ' ') + unit : '');
+    return SI.format(v, 4) + unit;
+  }
   function fid(k) { return 'tf-' + currentMode().id + '-' + k; }
 
   function renderToolFields() {
@@ -1313,7 +1360,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
       var head = document.createElement('div'); head.className = 'field-head';
       var lab = document.createElement('label'); lab.htmlFor = id;
       lab.appendChild(document.createTextNode(f[1] + ' '));
-      var u = document.createElement('span'); u.className = 'unit'; u.textContent = '(' + f[2] + ')'; lab.appendChild(u);
+      if (f[2] && f[2] !== '×') { var u = document.createElement('span'); u.className = 'unit'; u.textContent = '(' + f[2] + ')'; lab.appendChild(u); }
       if (f[4] === 'pair') { var o = document.createElement('span'); o.className = 'opt'; o.textContent = ', optional'; lab.appendChild(o); }
       head.appendChild(lab);
       var use = document.createElement('button'); use.className = 'use'; use.id = id + '-use'; use.textContent = 'Use'; use.hidden = true;
@@ -1374,7 +1421,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 
     var status = $('toolStatus');
     status.className = 'tool-status ' + (msg ? 'err' : 'ok');
-    status.textContent = msg || ('Calculated: ' + res.solved.map(function (k) {
+    status.textContent = msg || (!res.solved.length ? 'Done.' : 'Calculated: ' + res.solved.map(function (k) {
       var f = mode.fields.filter(function (x) { return x[0] === k; })[0]; return f[1] + ' = ' + fmtValue(res[k], f[2]);
     }).join(', ') + '.');
 
@@ -1382,20 +1429,23 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     var extra = res ? res.extra : [];
     out.hidden = !extra.length;
     if (extra.length) {
-      var h = document.createElement('h3'); h.className = 'step'; h.id = 'alsoTitle'; h.textContent = 'Also';
+      var h = document.createElement('h3'); h.className = 'step'; h.id = 'alsoTitle'; h.textContent = res.title || 'Also';
       out.appendChild(h);
-      extra.forEach(function (r) { out.appendChild(outRow(r[0], r[1], r[2])); });
+      extra.forEach(function (r) { out.appendChild(outRow(r[0], r[1], r[2], r[3])); });
     }
   }
   function outRow(label, value, unit, note) {
     var row = document.createElement('div'); row.className = 'out';
     var l = document.createElement('span'); l.className = 'out-label'; l.textContent = label;
     var val = document.createElement('span'); val.className = 'out-val';
-    var txt = unit ? SI.format(value, 4) : String(Number(value.toPrecision(4)));
-    var m = txt.match(/^(.*?)([pnµmkMGTf]?)$/);
-    val.appendChild(document.createTextNode(m[1]));
-    if (m[2]) { var px = document.createElement('span'); px.className = 'pfx'; px.textContent = m[2]; val.appendChild(px); }
-    if (unit) val.appendChild(document.createTextNode(unit));
+    if (PLAIN[unit] || unit === 'hex' || unit === 'bin') val.textContent = fmtValue(value, unit);
+    else {
+      var txt = SI.format(value, 4);
+      var m = txt.match(/^(.*?)([pnµmkMGTf]?)$/);
+      val.appendChild(document.createTextNode(m[1]));
+      if (m[2]) { var px = document.createElement('span'); px.className = 'pfx'; px.textContent = m[2]; val.appendChild(px); }
+      val.appendChild(document.createTextNode(unit));
+    }
     row.appendChild(l);
     if (note) { var n = document.createElement('span'); n.className = 'out-note'; n.textContent = note; row.appendChild(n); }
     row.appendChild(val);

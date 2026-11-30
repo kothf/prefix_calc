@@ -123,3 +123,57 @@ test('solver: Ohm reports both solved fields', () => {
   const o = T.solve('ohm', { v: 5, i: null, r: 1e3, p: null });
   assert.deepStrictEqual(o.solved, ['i', 'p']); close(o.i, 5e-3); close(o.p, 25e-3);
 });
+
+// ---------- added tools ----------
+const SI = require('../src/si.js');
+test('E-series: E6, E48 and E192 sizes and known values', () => {
+  assert.deepStrictEqual(SI.SERIES.E6, [10, 15, 22, 33, 47, 68]);
+  assert.strictEqual(SI.SERIES.E48.length, 48); assert.strictEqual(SI.SERIES.E192.length, 192);
+  assert.ok(SI.SERIES.E192.includes(920) && !SI.SERIES.E192.includes(919));
+  assert.strictEqual(SI.nearestE(4.99e3, 'E192').value, 4990);
+  assert.strictEqual(SI.nearestE(5e3, 'E6').value, 4700);
+});
+test('RL filter: fc = R/(2πL) and back', () => {
+  const o = T.solve('rl', { r: 1e3, l: 10e-3, fc: null }); close(o.fc, 1e3 / (2 * Math.PI * 10e-3));
+  close(T.solve('rl', { r: null, l: 10e-3, fc: o.fc }).r, 1e3, 1e-9);
+});
+test('RC charge: time to 63 % is τ', () => {
+  const t = T.solve('rccharge', { r: 10e3, c: 10e-6, vs: 5, t: null, v: 5 * (1 - Math.exp(-1)) }).t;
+  close(t, 0.1, 1e-9);
+  assert.throws(() => T.solve('rccharge', { r: 1, c: 1, vs: 5, t: null, v: 6 }), /below Vs/);
+});
+test('RC discharge: V after τ is 37 %', () => close(T.solve('rcdischarge', { r: 1e3, c: 1e-6, v0: 10, t: 1e-3, v: null }).v, 10 * Math.exp(-1)));
+test('op-amp: non-inverting gain 11 picks 100k / 10k, inverting gain', () => {
+  const o = T.solve('noninv', { rf: null, rg: null, gain: 11 }, E24); assert.strictEqual(o.rf, 100e3); assert.strictEqual(o.rg, 10e3);
+  close(T.solve('inv', { rf: 47e3, rin: 10e3, gain: null }, E24).gain, 4.7);
+  assert.throws(() => T.solve('noninv', { rf: null, rg: 1e3, gain: 0.5 }, E24), /more than 1/);
+});
+test('LM317: 240 Ω and 720 Ω give 5 V; pair for 3.3 V within 0.5 %', () => {
+  close(T.solve('reg', { vref: 1.25, r1: 240, r2: 720, vout: null }, E24).vout, 5);
+  const o = T.solve('reg', { vref: 1.25, r1: null, r2: null, vout: 3.3 }, E24);
+  assert.ok(Math.abs(1.25 * (1 + o.r2 / o.r1) / 3.3 - 1) < 0.005);
+});
+test('555 astable and monostable', () => {
+  const o = T.solve('astable', { r1: 1e3, r2: 10e3, c: 100e-9, f: null }); close(o.f, 1 / (Math.LN2 * 21e3 * 100e-9));
+  close(T.solve('astable', { r1: 1e3, r2: 10e3, c: null, f: o.f }).c, 100e-9, 1e-9);
+  close(T.solve('mono', { r: 100e3, c: 10e-6, t: null }).t, Math.log(3));
+});
+test('R match: exact series pair for 4.07k on E24', () => {
+  const r = T.matchPair(4070, 'E24');
+  assert.ok(r.series.some(p => p.value === 4070 && p.a === 3600 && p.b === 470));
+  assert.ok(Math.abs(r.parallel[0].errorPct) < 0.2);
+});
+test('ADC: LSB, bits needed, code', () => {
+  close(T.solve('adc', { vref: 4.096, bits: 12, lsb: null }).lsb, 1e-3);
+  assert.strictEqual(T.solve('adc', { vref: 3.3, bits: null, lsb: 1e-3 }).bits, 12);
+  assert.strictEqual(T.solve('adccode', { vref: 3.3, bits: 12, vin: 1.65, code: null }).code, 2048);
+  assert.strictEqual(T.solve('adccode', { vref: 3.3, bits: 12, vin: 3.3, code: null }).code, 4095);
+  close(T.solve('adccode', { vref: 3.3, bits: 10, vin: null, code: 512 }).vin, 1.65);
+});
+test('wavelength, battery, microstrip', () => {
+  close(T.solve('wavelength', { f: 100e6, vf: 1, lambda: null }).lambda, 2.99792458);
+  close(T.solve('battery', { cap: 2, use: 80, i: 0.05, hours: null }).hours, 32);
+  const z = T.solve('microstrip', { w: 0.3e-3, h: 0.2e-3, t: 35e-6, er: 4.3, z0: null }).z0;
+  close(z, 87 / Math.sqrt(5.71) * Math.log(5.98 * 0.2 / (0.8 * 0.3 + 0.035)));
+  close(T.solve('microstrip', { w: null, h: 0.2e-3, t: 35e-6, er: 4.3, z0: z }).w, 0.3e-3, 1e-9);
+});

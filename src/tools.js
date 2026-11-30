@@ -14,7 +14,7 @@
 
   // All values of an E-series between lo and hi (inclusive), ascending.
   function seriesValues(name, lo, hi) {
-    var list = SI.SERIES[name], base = name === 'E96' ? 100 : 10, out = [];
+    var list = SI.SERIES[name], base = SI.seriesBase(name), out = [];
     for (var d = Math.floor(Math.log10(lo)) - 1; d <= Math.ceil(Math.log10(hi)); d++) {
       for (var i = 0; i < list.length; i++) {
         var v = Number((list[i] / base * Math.pow(10, d)).toPrecision(3));
@@ -201,12 +201,221 @@
       return x;
     }
   };
+
+  // ---------- generic one-empty-field formulas ----------
+  // fn(values) gives `out` from the inputs. A missing input is found numerically: scan x over 1e-24 … 1e24 on a
+  // log grid for a sign change of fn − target, then bisect in log space. Works for formulas monotonic in each input.
+  function copy(o) { var r = {}; for (var k in o) r[k] = o[k]; return r; }
+  function invert(fn, v, key, target) {
+    function g(x) { var w = copy(v); w[key] = x; return fn(w) - target; }
+    var px = 1e-24, py = g(px);
+    for (var e = -23.75; e <= 24.0001; e += 0.25) {
+      var x = Math.pow(10, e), y = g(x);
+      if (isFinite(py) && isFinite(y) && (py === 0 || py * y <= 0)) {
+        if (py === 0) return px;
+        var lo = Math.log(px), hi = Math.log(x), ylo = py;
+        for (var i = 0; i < 200; i++) {
+          var mid = (lo + hi) / 2, ym = g(Math.exp(mid));
+          if (ym === 0) return Math.exp(mid);
+          if (ylo * ym < 0) hi = mid; else { lo = mid; ylo = ym; }
+        }
+        return Math.exp((lo + hi) / 2);
+      }
+      px = x; py = y;
+    }
+    throw new ToolError('No value gives that result. Check the numbers');
+  }
+  // spec: { keys: inputs, out, fn, check?(v, missing), extra?(o) → rows, notes?(o, opts) → { key: text }, signed?: [keys] }
+  function formula(spec) {
+    var all = spec.keys.concat([spec.out]);
+    return function (v, opts) {
+      var m = onlyOne(v, all), o = {};
+      positive(v, all.filter(function (k) { return !spec.signed || spec.signed.indexOf(k) < 0; }));
+      all.forEach(function (k) { o[k] = v[k]; });
+      if (spec.check) spec.check(v, m);
+      o[m] = m === spec.out ? spec.fn(o) : invert(spec.fn, o, m, v[spec.out]);
+      need(isFinite(o[m]), 'Values out of range');
+      o.extra = spec.extra ? spec.extra(o) : []; o.note = spec.notes ? spec.notes(o, opts || {}, m) : {}; o.solved = [m];
+      return o;
+    };
+  }
+
+  // ---------- resistor ratios: op-amp gain, regulator feedback ----------
+  // Pick a, b from a series so that errFn(a, b) (relative output error) is smallest; b stays near `base`.
+  function pickRatio(ratio, name, base, errFn) {
+    need(pos(ratio), 'Ratio must be positive');
+    var best = null, bs = seriesValues(name, base / 3.2, base * 3.2);
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i], near = SI.nearestE(ratio * b, name);
+      var cands = seriesValues(name, near.value / 1.15, near.value * 1.15);
+      for (var j = 0; j < cands.length; j++) {
+        var a = cands[j], err = Math.abs(errFn(a, b)), spread = Math.abs(Math.log(b / base));
+        if (!best || err < best.err - 1e-12 || (Math.abs(err - best.err) <= 1e-12 && spread < best.spread)) best = { a: a, b: b, err: err, spread: spread };
+      }
+    }
+    return { a: best.a, b: best.b };
+  }
+  // k: { a, b, out, more?: [keys], ratio(out, o) → a/b, value(ratio, o) → out, solveMore?(o, key), base, check?(o) }
+  function ratioTool(k) {
+    return function (v, opts) {
+      var keys = [k.a, k.b, k.out].concat(k.more || []), miss = count(v, keys), o = {}, note = {}, series = opts.series;
+      keys.forEach(function (x) { o[x] = v[x]; });
+      positive(v, keys);
+      need(miss.length > 0, 'Clear the field you want to calculate');
+      function outText(val) { return k.fmt ? k.fmt(val) : SI.format(val, 4); }
+      if (miss.length === 2 && miss.indexOf(k.a) >= 0 && miss.indexOf(k.b) >= 0) {
+        var r = k.ratio(o[k.out], o);
+        need(pos(r) && isFinite(r), k.rangeMsg);
+        var p = pickRatio(r, series, k.base, function (a, b) { return k.value(a / b, o) / o[k.out] - 1; });
+        o[k.a] = p.a; o[k.b] = p.b;
+        var got = k.value(p.a / p.b, o);
+        note[k.out] = 'You get ' + outText(got) + ' (' + pctText((got / o[k.out] - 1) * 100) + ') with ' + series;
+        note[k.a] = series + ' pair';
+      } else {
+        need(miss.length === 1, 'Leave one field empty, or both resistors to pick a pair');
+        var m = miss[0];
+        if (m === k.out) o[k.out] = k.value(o[k.a] / o[k.b], o);
+        else if (m === k.a || m === k.b) {
+          var rr = k.ratio(o[k.out], o);
+          need(pos(rr) && isFinite(rr), k.rangeMsg);
+          o[m] = m === k.a ? rr * o[k.b] : o[k.a] / rr;
+          var std = SI.nearestE(o[m], series), ra = m === k.a ? std.value : o[k.a], rb = m === k.b ? std.value : o[k.b];
+          note[m] = series + ': ' + std.label + 'Ω gives ' + outText(k.value(ra / rb, o));
+        } else o[m] = k.solveMore(o, m);
+      }
+      need(isFinite(o[miss[0]]), 'Values out of range');
+      o.extra = k.extra ? k.extra(o) : []; o.note = note; o.solved = miss;
+      return o;
+    };
+  }
+
+  // ---------- two standard resistors for an exact value ----------
+  // Best series (a + b) and parallel (a ∥ b) pairs from a series, sorted by error. Returns { single, series: [], parallel: [] }.
+  function matchPair(target, name, count) {
+    need(pos(target), 'Enter the resistance you need');
+    count = count || 3;
+    var single = SI.nearestE(target, name), ser = [], par = [], seen = {};
+    function add(list, a, b, value, kind) {
+      var key = kind + Math.min(a, b) + '/' + Math.max(a, b);
+      if (seen[key]) return; seen[key] = 1;
+      list.push({ a: Math.max(a, b), b: Math.min(a, b), value: value, errorPct: (value / target - 1) * 100 });
+    }
+    // series: the larger value a in [target/2, target), b = target − a
+    seriesValues(name, target / 2, target).forEach(function (a) {
+      var rest = target - a;
+      if (rest <= target * 1e-4) return;
+      var near = SI.nearestE(rest, name);
+      seriesValues(name, near.value / 1.15, near.value * 1.15).forEach(function (b) { add(ser, a, b, a + b, 's'); });
+    });
+    // parallel: the smaller value a in (target, 2·target], b = a·target / (a − target)
+    seriesValues(name, target, target * 2).forEach(function (a) {
+      if (a <= target * (1 + 1e-4)) return;
+      var near = SI.nearestE(a * target / (a - target), name);
+      seriesValues(name, near.value / 1.15, near.value * 1.15).forEach(function (b) { add(par, a, b, a * b / (a + b), 'p'); });
+    });
+    function sort(l) { return l.sort(function (x, y) { return Math.abs(x.errorPct) - Math.abs(y.errorPct); }).slice(0, count); }
+    return { single: single, series: sort(ser), parallel: sort(par) };
+  }
+
+  var LN2 = Math.LN2, LN3 = Math.log(3), C0 = 299792458;
+  function pct(x) { return x * 100; }
+
+  var MORE = {
+    rl: formula({ keys: ['r', 'l'], out: 'fc', fn: function (o) { return o.r / (TWO_PI * o.l); },
+      extra: function (o) { return [['Time constant τ = L/R', o.l / o.r, 's']]; } }),
+    rccharge: formula({ keys: ['r', 'c', 'vs', 't'], out: 'v', fn: function (o) { return o.vs * (1 - Math.exp(-o.t / (o.r * o.c))); },
+      check: function (v, m) { if (v.v != null && v.vs != null) need(v.v < v.vs, 'V(t) must be below Vs'); },
+      extra: function (o) { var tau = o.r * o.c; return [['V(t) / Vs', pct(o.v / o.vs), '%'], ['τ = RC (63 %)', tau, 's'], ['90 % at 2.3τ', tau * Math.log(10), 's'], ['99 % at 4.6τ', tau * Math.log(100), 's']]; } }),
+    rcdischarge: formula({ keys: ['r', 'c', 'v0', 't'], out: 'v', fn: function (o) { return o.v0 * Math.exp(-o.t / (o.r * o.c)); },
+      check: function (v, m) { if (v.v != null && v.v0 != null) need(v.v < v.v0, 'V(t) must be below V0'); },
+      extra: function (o) { var tau = o.r * o.c; return [['V(t) / V0', pct(o.v / o.v0), '%'], ['τ = RC (37 % left)', tau, 's'], ['10 % left at 2.3τ', tau * Math.log(10), 's'], ['1 % left at 4.6τ', tau * Math.log(100), 's']]; } }),
+    noninv: ratioTool({ a: 'rf', b: 'rg', out: 'gain', base: 10e3, rangeMsg: 'Gain must be more than 1',
+      ratio: function (g) { return g - 1; }, value: function (r) { return 1 + r; }, fmt: function (g) { return String(Number(g.toPrecision(4))) + '×'; },
+      extra: function (o) { return [['Gain in dB', 20 * Math.log10(o.gain), 'dB']]; } }),
+    inv: ratioTool({ a: 'rf', b: 'rin', out: 'gain', base: 10e3, rangeMsg: 'Gain must be positive',
+      ratio: function (g) { return g; }, value: function (r) { return r; }, fmt: function (g) { return '−' + String(Number(g.toPrecision(4))) + '×'; },
+      extra: function (o) { return [['Gain in dB', 20 * Math.log10(o.gain), 'dB'], ['Input impedance = Rin', o.rin, 'Ω']]; } }),
+    reg: ratioTool({ a: 'r2', b: 'r1', out: 'vout', more: ['vref'], base: 240, rangeMsg: 'Vout must be above Vref',
+      ratio: function (vout, o) { return vout / o.vref - 1; }, value: function (r, o) { return o.vref * (1 + r); },
+      fmt: function (x) { return SI.format(x, 4) + 'V'; },
+      solveMore: function (o) { return o.vout / (1 + o.r2 / o.r1); },
+      extra: function (o) { return [['Divider current Vref/R1', o.vref / o.r1, 'A']]; } }),
+    astable: formula({ keys: ['r1', 'r2', 'c'], out: 'f', fn: function (o) { return 1 / (LN2 * (o.r1 + 2 * o.r2) * o.c); },
+      extra: function (o) {
+        var th = LN2 * (o.r1 + o.r2) * o.c, tl = LN2 * o.r2 * o.c;
+        return [['Duty cycle', pct(th / (th + tl)), '%'], ['High time', th, 's'], ['Low time', tl, 's'], ['Period', th + tl, 's']];
+      } }),
+    mono: formula({ keys: ['r', 'c'], out: 't', fn: function (o) { return LN3 * o.r * o.c; } }),
+    battery: formula({ keys: ['cap', 'use', 'i'], out: 'hours', fn: function (o) { return o.cap * o.use / 100 / o.i; },
+      check: function (v) { if (v.use != null) need(v.use <= 100, 'Usable capacity is at most 100 %'); },
+      extra: function (o) { return [['Runtime in days', o.hours / 24, 'd'], ['Energy at 3.7 V', o.cap * 3.7, 'Wh']]; } }),
+    wavelength: formula({ keys: ['f', 'vf'], out: 'lambda', fn: function (o) { return C0 * o.vf / o.f; },
+      check: function (v) { if (v.vf != null) need(v.vf <= 1, 'Velocity factor is at most 1'); },
+      extra: function (o) { return [['λ / 2', o.lambda / 2, 'm'], ['λ / 4', o.lambda / 4, 'm'], ['Period 1/f', 1 / o.f, 's']]; } }),
+    // IPC-2141A surface microstrip: Z0 = 87/√(εr + 1.41) · ln(5.98h / (0.8w + t))
+    microstrip: formula({ keys: ['w', 'h', 't', 'er'], out: 'z0',
+      fn: function (o) { return 87 / Math.sqrt(o.er + 1.41) * Math.log(5.98 * o.h / (0.8 * o.w + o.t)); },
+      extra: function (o) { return [['Delay per 10 mm', 0.01 * 3.336e-9 * Math.sqrt(0.475 * o.er + 0.67), 's'], ['w / h', o.w / o.h, '']]; },
+      notes: function (o) { var r = o.w / o.h; return r < 0.1 || r > 2 ? { z0: 'Formula is accurate for w/h 0.1 to 2; this is ' + Number(r.toPrecision(2)) } : {}; } }),
+    adc: function (v) {
+      var m = onlyOne(v, ['vref', 'bits', 'lsb']), o = { vref: v.vref, bits: v.bits, lsb: v.lsb }, note = {};
+      positive(v, ['vref', 'bits', 'lsb']);
+      if (v.bits != null) need(v.bits === Math.round(v.bits) && v.bits <= 64, 'Bits must be a whole number up to 64');
+      if (m === 'lsb') o.lsb = o.vref / Math.pow(2, o.bits);
+      else if (m === 'vref') o.vref = o.lsb * Math.pow(2, o.bits);
+      else {
+        var exact = Math.log2(o.vref / o.lsb);
+        need(exact > 0, 'LSB must be smaller than Vref');
+        o.bits = Math.ceil(exact - 1e-9);
+        note.bits = 'At least ' + Number(exact.toPrecision(4)) + ' bits; ' + o.bits + ' bits give LSB ' + SI.format(o.vref / Math.pow(2, o.bits), 4) + 'V';
+      }
+      var n = o.bits;
+      o.extra = [['Levels 2ᴺ', Math.pow(2, n), ''], ['Ideal SNR 6.02N + 1.76', 6.02 * n + 1.76, 'dB'], ['Full scale − 1 LSB', o.vref - o.vref / Math.pow(2, n), 'V']];
+      o.note = note; o.solved = [m];
+      return o;
+    },
+    adccode: function (v) {
+      var m = onlyOne(v, ['vref', 'bits', 'vin', 'code']), o = { vref: v.vref, bits: v.bits, vin: v.vin, code: v.code }, note = {};
+      positive(v, ['vref', 'bits']);
+      if (v.bits != null) need(v.bits === Math.round(v.bits) && v.bits <= 53, 'Bits must be a whole number up to 53');
+      if (v.vin != null) need(v.vin >= 0, 'Vin must not be negative');
+      if (v.code != null) need(v.code >= 0 && v.code === Math.round(v.code), 'Code must be a whole number');
+      if (m === 'code') {
+        need(o.vin <= o.vref, 'Vin must not exceed Vref');
+        o.code = Math.min(Math.floor(o.vin / o.vref * Math.pow(2, o.bits) + 1e-9), Math.pow(2, o.bits) - 1);
+      } else if (m === 'vin') {
+        need(o.code < Math.pow(2, o.bits), 'Code must be below 2ᴺ');
+        o.vin = o.code * o.vref / Math.pow(2, o.bits);
+      } else if (m === 'vref') {
+        need(o.code > 0, 'Code must be above 0');
+        o.vref = o.vin * Math.pow(2, o.bits) / o.code;
+      } else {
+        need(o.code > 0 && o.vin > 0, 'Vin and code must be above 0');
+        o.bits = Math.max(1, Math.round(Math.log2(o.code * o.vref / o.vin)));
+      }
+      var lsb = o.vref / Math.pow(2, o.bits);
+      o.extra = [['Code in hex', o.code, 'hex'], ['Code in binary', o.code, 'bin'], ['LSB', lsb, 'V']];
+      o.note = note; o.solved = [m];
+      return o;
+    },
+    match: function (v, opts) {
+      need(v.target != null, 'Enter the resistance you need');
+      var series = opts.series, r = matchPair(v.target, series, 3), extra = [];
+      function lab(a, b, op) { return SI.format(a, 3) + ' ' + op + ' ' + SI.format(b, 3); }
+      extra.push(['One ' + series + ' value', r.single.value, 'Ω', pctText(r.single.errorPct)]);
+      r.series.forEach(function (p) { extra.push(['Series ' + lab(p.a, p.b, '+'), p.value, 'Ω', pctText(p.errorPct)]); });
+      r.parallel.forEach(function (p) { extra.push(['Parallel ' + lab(p.a, p.b, '∥'), p.value, 'Ω', pctText(p.errorPct)]); });
+      return { target: v.target, extra: extra, note: {}, solved: [], title: 'Pairs from ' + series };
+    }
+  };
+  for (var mk in MORE) SOLVERS[mk] = MORE[mk];
   function pctText(p) { return Math.abs(p) < 0.005 ? 'exact' : (p >= 0 ? '+' : '−') + Math.abs(p).toFixed(2) + '%'; }
   function solve(id, values, opts) { return SOLVERS[id](values, opts || { series: 'E24' }); }
 
   return {
     divider: divider, designDivider: designDivider, rc: rc, lcResonance: lcResonance,
     reactanceC: reactanceC, reactanceL: reactanceL, ledResistor: ledResistor, ohm: ohm,
-    seriesValues: seriesValues, standardAtLeast: standardAtLeast, ToolError: ToolError, solve: solve
+    seriesValues: seriesValues, standardAtLeast: standardAtLeast, ToolError: ToolError, solve: solve,
+    invert: invert, pickRatio: pickRatio, matchPair: matchPair
   };
 });

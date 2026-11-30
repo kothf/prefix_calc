@@ -207,11 +207,19 @@
       316, 324, 332, 340, 348, 357, 365, 374, 383, 392, 402, 412, 422, 432, 442, 453, 464, 475, 487, 499, 511, 523, 536, 549,
       562, 576, 590, 604, 619, 634, 649, 665, 681, 698, 715, 732, 750, 768, 787, 806, 825, 845, 866, 887, 909, 931, 953, 976]
   };
+  // E6 = every other E12 value, E48 = every other E96 value. E192 = round(10^(i/192), 3 digits), except 9.20 (IEC 60063).
+  SERIES.E6 = SERIES.E12.filter(function (v, i) { return i % 2 === 0; });
+  SERIES.E48 = SERIES.E96.filter(function (v, i) { return i % 2 === 0; });
+  SERIES.E192 = [];
+  for (var e192 = 0; e192 < 192; e192++) SERIES.E192.push(Math.round(Math.pow(10, e192 / 192) * 100));
+  SERIES.E192[185] = 920;
+  // Digits per value: 2 for E6–E24, 3 for E48–E192.
+  function seriesBase(name) { return SERIES[name][0] === 100 ? 100 : 10; }
 
   // Nearest standard value (in log distance). Returns { value, label, errorPct } where errorPct = (nominal / x − 1)·100.
   function nearestE(x, name) {
     if (!(x > 0) || !isFinite(x)) return null;
-    var list = SERIES[name], dec = Math.floor(Math.log10(x)) - (name === 'E96' ? 2 : 1), best = null;
+    var list = SERIES[name], dec = Math.floor(Math.log10(x)) - (seriesBase(name) === 100 ? 2 : 1), best = null;
     for (var d = dec - 1; d <= dec + 1; d++) {
       for (var i = 0; i < list.length; i++) {
         var v = Number((list[i] * Math.pow(10, d)).toPrecision(3));
@@ -224,7 +232,7 @@
 
   var api = {
     evaluate: evaluate, tokenize: tokenize, format: format, formatAt: formatAt, autoExp3: autoExp3,
-    plain: plain, sci: sci, alternatives: alternatives, nearestE: nearestE, SERIES: SERIES, SYM: SYM,
+    plain: plain, sci: sci, alternatives: alternatives, nearestE: nearestE, SERIES: SERIES, seriesBase: seriesBase, SYM: SYM,
     MIN_E3: MIN_E3, MAX_E3: MAX_E3, CalcError: CalcError
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SI = api;

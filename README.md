@@ -18,7 +18,7 @@ The mode bar at the top switches between:
   - ENG shows the result with an exponent that is a multiple of 3 and its SI letter; the `SI … →` button sends the value to the SI mode.
   - School precedence: −2² = −4, 1÷2π = 1/(2π).
 - **SI**: the SI-prefix calculator (details below).
-- **Tools**: voltage divider, RC/LC, LED resistor, Ohm's law. **Use** sends a value back to the mode you came from.
+- **Tools**: voltage divider, RC/LC/RL filters and RC charge/discharge, LED resistor, Ohm's law and battery life, op-amp gain and LM317 feedback (with standard-value pairs), 555 timer, two-resistor match, ADC resolution and codes, wavelength and microstrip impedance. **Use** sends a value back to the mode you came from.
 
 Spec: [FRS for the natural-display calculator](https://claude.ai/artifact/AcqSq5xUik52hkEdxWATqi).
 
@@ -32,14 +32,21 @@ Spec: [FRS for the natural-display calculator](https://claude.ai/artifact/AcqSq5
 - Precedence follows the spec (weakest to strongest): `+ −` → `× ÷` → `||` → `^` → unary `−`, `√` → parentheses and numbers. So `10k || 10k * 2 = 10k` and `-2^2 = 4`.
 - Live result in engineering notation (mantissa from 1 to 1000), with the next lower prefix, plain decimal and scientific forms.
 - Manual prefix shift (ENG ‹ › buttons, or swipe the result).
-- Nearest standard value from the E12/E24/E96 series, with the error in percent.
+- Nearest standard value from the E6/E12/E24/E48/E96/E192 series, with the error in percent. The selected series is also used by Tools.
 - History of the last 50 calculations: tap inserts the result, long press inserts the expression. Tap the result to copy it.
 - Custom keypad instead of the system keyboard. Move the cursor by tapping, with ◀ ▶, or by swiping the expression. A hardware keyboard works directly (Enter = `=`, Esc = clear).
 - The **Tools** key (next to A ∥ B) opens the Tools mode. Each tool is one set of fields: fill in what you know and leave empty what you want to find; the result appears in that same field, with a **Use** button that drops it into the calculator.
   - Divider: Vin, Vout, R1, R2, any one empty. Leave R1 and R2 both empty to pick a standard pair from the selected series (with the total resistance you want).
   - RC filter (R, C, fc), LC resonance (L, C, f₀), X_C (f, C, X_C), X_L (f, L, X_L): any one empty.
   - LED: Vs, Vf, I, R, any one empty. A calculated R also shows the next series value up and the current it gives.
-  - Ohm's law: any two of V, I, R, P.
+  - Ohm's law: any two of V, I, R, P. Battery life: capacity, usable %, load current, runtime.
+  - RL filter (R, L, fc), RC charge (R, C, Vs, t, V(t)) and RC discharge (R, C, V0, t, V(t)).
+  - Op-amp: non-inverting (1 + Rf/Rg) and inverting (Rf/Rin) gain; LM317 or any adjustable regulator, Vout = Vref·(1 + R2/R1). Leave both resistors empty to pick a standard pair.
+  - 555: astable (R1, R2, C, f, with duty cycle) and monostable (R, C, t).
+  - R match: the value you need from two standard resistors in series or in parallel, best three of each.
+  - ADC: Vref, bits, LSB (with ideal SNR); code ↔ voltage, with the code in hex and binary.
+  - RF: wavelength with velocity factor; surface microstrip impedance by IPC-2141 (any one of w, h, t, εr, Z₀ empty).
+  - Formulas that have no closed form for a field are solved numerically, so any one field can be left empty.
   - Derived values (current, power, τ, √(L/C)) are listed under "Also". Fields accept calculator input: `4k7`, `10n`, `4k7 || 10k`.
 - Haptic feedback on key press (all modes): Vibration API on Android, the system switch haptic on iOS 18+ (toggle with the Haptics button).
 - Light and dark themes (pure black for OLED), works offline.
@@ -67,7 +74,7 @@ After the first launch the app works without internet.
 | --- | --- |
 | `src/natural.js` | Calc mode core: expression tree, cursor editing, exact evaluation (fractions, surds, π), result forms. No dependencies. |
 | `src/si.js` | SI mode: parser, evaluation, formatting, E-series. No dependencies. |
-| `src/tools.js` | Divider, RC/LC, LED resistor, Ohm's law. Depends only on `si.js`. |
+| `src/tools.js` | All Tools formulas and solvers (divider, filters, LED, op-amp, 555, R match, ADC, RF, …). Depends only on `si.js`. |
 | `src/games.js` | Hidden logic games (Code, Flip, Slide). The same hidden panel (hold the Haptics button) also has Device info and About. About is also linked at the bottom of Tools. |
 | `test/*.test.js` | Unit tests (`node:test`). |
 | `test/e2e.js`, `test/e2e-calc.js` | Browser checks of the built app. |

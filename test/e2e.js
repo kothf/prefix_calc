@@ -122,7 +122,7 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
   // Ohm
   await p.click('#toolTabs button[data-tab="ohm"]');
   ok(await ph('#tf-ohm-i') === '= 5mA' && await ph('#tf-ohm-p') === '= 25mW', 'Ohm: both empty fields calculated');
-  ok(await p.isHidden('#toolModes'), 'single-mode tool hides the mode switch');
+  ok(!(await p.isHidden('#toolModes')), 'Power tab has Ohm and Battery modes');
   await p.fill('#tf-ohm-i', '1m'); ok((await status()).includes('exactly two'), 'Ohm with three values asks for two');
   await p.fill('#tf-ohm-i', '');
   // RC / LC / reactance
@@ -134,6 +134,21 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
   await p.click('#modeTabs button[data-mode="si"]'); ok(await p.isHidden('#mode-tools'), 'mode bar leaves Tools');
   await p.click('#mode-si .key.tools'); ok(await p.getAttribute('#toolModes button:text-is("X_C")', 'aria-pressed') === 'true', 'last tab and mode remembered');
   await p.click('#modeTabs button[data-mode="si"]'); await p.click('#seriesSeg button[data-s="E24"]');
+  // new tools
+  await p.click('#mode-si .key.tools');
+  await p.click('#toolTabs button[data-tab="match"]');
+  ok(await p.isHidden('#toolModes'), 'single-mode tool hides the mode switch');
+  ok((await p.textContent('#toolOut')).includes('Series 3.6k + 470'), 'R match lists a series pair: ' + await p.textContent('#toolOut'));
+  await p.click('#toolTabs button[data-tab="opamp"]'); await p.click('#toolModes button:text-is("Non-inverting")');
+  ok(await ph('#tf-noninv-rf') === '= 100kΩ' && await ph('#tf-noninv-rg') === '= 10kΩ', 'op-amp gain 11 picks 100k / 10k');
+  await p.click('#toolTabs button[data-tab="t555"]'); await p.click('#toolModes button:text-is("Astable")');
+  ok(await ph('#tf-astable-f') === '= 687Hz', '555 astable f: ' + await ph('#tf-astable-f'));
+  await p.click('#toolTabs button[data-tab="adc"]'); await p.click('#toolModes button:text-is("Code ↔ voltage")');
+  ok(await ph('#tf-adccode-code') === '= 2048', 'ADC code of half scale: ' + await ph('#tf-adccode-code'));
+  ok((await p.textContent('#toolOut')).includes('0x800'), 'ADC code in hex');
+  await p.click('#toolTabs button[data-tab="ohm"]'); await p.click('#toolModes button:text-is("Battery life")');
+  ok(await ph('#tf-battery-hours') === '= 32 h', 'battery runtime: ' + await ph('#tf-battery-hours'));
+  await p.click('#modeTabs button[data-mode="si"]');
 
   // physical keyboard
   await key('AC'); await p.focus('#expr'); await p.keyboard.type('100m*100M'); ok(await res() === '10M', 'physical keyboard 100m*100M = 10M');
