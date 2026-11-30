@@ -110,6 +110,27 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 .pkeys .key.off { opacity: .28; }
 @media (max-height: 620px) { .p-bit { min-height: 17px; } .p-bit i { display: none; } .p-base > span { padding: 1px 4px; } #pRes { font-size: 26px; } .pkeys .key { font-size: 17px; } }
 
+/* Math mode */
+.m-body { display: flex; flex-direction: column; gap: 12px; }
+.m-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.m-row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.m-area { width: 100%; box-sizing: border-box; min-height: 84px; font: 400 16px/1.35 var(--mono); color: var(--fg); background: var(--panel); border: 1px solid var(--muted); border-radius: 10px; padding: 10px; outline: none; resize: vertical; }
+.m-area:focus { border-color: var(--eq); }
+.m-grid { display: grid; gap: 6px; }
+.m-grid input { width: 100%; box-sizing: border-box; font: 400 15px/1.2 var(--mono); color: var(--fg); background: var(--panel); border: 1px solid var(--muted); border-radius: 8px; padding: 8px 6px; text-align: right; outline: none; }
+.m-grid input:focus { border-color: var(--eq); }
+.m-grid .m-lab { font: 600 11px/1 var(--sans); color: var(--muted); align-self: center; text-align: center; }
+.m-mat { font: 500 15px/1.5 var(--mono); display: grid; gap: 2px 14px; justify-content: end; padding: 6px 0; }
+.m-mat span { text-align: right; }
+.m-plot { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; touch-action: none; }
+.m-plot canvas { display: block; width: 100%; height: 240px; }
+.m-plot .m-read { position: absolute; top: 6px; left: 8px; font: 500 12px/1.35 var(--mono); color: var(--fg); background: color-mix(in srgb, var(--panel) 85%, transparent); padding: 2px 6px; border-radius: 6px; pointer-events: none; white-space: pre; }
+.m-legend { display: flex; gap: 14px; font: 500 12px/1 var(--sans); color: var(--muted); }
+.m-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.m-tol { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 6px; }
+.m-tol input { width: 100%; box-sizing: border-box; font: 400 15px/1.2 var(--mono); color: var(--fg); background: var(--panel); border: 1px solid var(--muted); border-radius: 8px; padding: 8px 6px; outline: none; }
+.m-tol .m-lab { font: 600 11px/1 var(--sans); color: var(--muted); }
+
 /* Tools sheet: full-screen panel over the calculator */
 .sheet { position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow-y: auto; -webkit-user-select: text; user-select: text;
   padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -296,7 +317,8 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 @media (max-height: 760px) { .key.f { padding-top: 8px; } .nat-in { padding: 2px; } .nat { font-size: 24px; } .cres > .nat { font-size: 26px; } .key .sl { top: 2px; } #cDisplay { gap: 3px; padding-block: 6px; } .cfoot { min-height: 28px; padding-top: 4px; } }
 @media (max-height: 680px) { .key.f { padding-top: 8px; font-size: 14px; } .key .sl { font-size: 8.5px; top: 2px; } .nat { font-size: 23px; } .cres > .nat { font-size: 27px; } }
 @media (max-height: 600px) { .key.f { padding-top: 7px; font-size: 13px; } .ckeys .key { font-size: 18px; } .chist { min-height: 0; } .nat { font-size: 20px; } .cres > .nat { font-size: 22px; } .fkeys { gap: 4px; } .ckeys { gap: 4px; } .shell .app { gap: 5px; padding-block: 5px; } .modebar { padding-top: 5px; } .modetabs button { padding: 6px 11px; } .cfoot { min-height: 24px; } .ind-btn { padding: 3px 5px; } }
-@media (max-width: 440px) { .modetabs button { padding-inline: 8px; } #clearHist { font-size: 0; padding-inline: 8px; } #clearHist::before { content: "✕"; font-size: 12px; } .modebar { gap: 6px; } }
+.hap-ico { display: none; width: 18px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; vertical-align: middle; }
+@media (max-width: 540px) { .hap-ico { display: inline-block; } .hap-txt { display: none; } #hapticBtn { padding-inline: 7px; } .modetabs button { padding-inline: 8px; } #clearHist { font-size: 0; padding-inline: 8px; } #clearHist::before { content: "✕"; font-size: 12px; } .modebar { gap: 6px; } }
 @media (max-width: 360px) { .modetabs button { padding-inline: 5px; font-size: 12px; } .modebar { gap: 4px; padding-inline: 8px; } .modebar button.ind-btn, #hapticBtn, #clearHist { padding-inline: 7px; }
   #clearHist { font-size: 0; } #clearHist::before { content: "✕"; font-size: 12px; } }
 #seriesSeg { flex: none; } #eval { min-width: 0; }
@@ -408,7 +430,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   <nav class="modebar">
     <div class="modetabs" role="tablist" aria-label="Mode" id="modeTabs"></div>
     <span class="spacer"></span>
-    <button class="chip" id="hapticBtn" aria-pressed="true" title="Vibrate on key press">Haptics</button>
+    <button class="chip" id="hapticBtn" aria-pressed="true" aria-label="Haptics" title="Vibrate on key press"><svg class="hap-ico" viewBox="0 0 20 16" aria-hidden="true"><rect x="6.5" y="1" width="7" height="14" rx="1.6"/><path d="M3.5 4.5v7M1 6v4M16.5 4.5v7M19 6v4"/></svg><span class="hap-txt">Haptics</span></button>
     <button class="chip" id="clearHist" aria-label="Clear history">Clear</button>
   </nav>
 
@@ -517,6 +539,18 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     <p class="about-link"><button class="linkbtn" id="aboutBtn">About PrefixCalc</button></p>
   </div>
 </div>
+<div class="mode tools-mode" id="mode-math" data-mode="math" hidden>
+  <div class="sheet-inner">
+    <h2 class="sr-only">Math</h2>
+    <div class="tabs" role="tablist" id="mTabs">
+      <button role="tab" data-tab="solve">Solve</button><button role="tab" data-tab="calculus">∫ d/dx</button><button role="tab" data-tab="stat">Stat</button><button role="tab" data-tab="tol">Tolerance</button><button role="tab" data-tab="matrix">Matrix</button><button role="tab" data-tab="plot">Plot</button><button role="tab" data-tab="bode">Bode</button>
+    </div>
+    <div class="modes" id="mModes" role="group" aria-label="What to calculate"></div>
+    <p class="tool-hint" id="mHint"></p>
+    <div class="m-body" id="mBody"></div>
+    <p class="tool-status" id="mStatus" aria-live="polite"></p>
+  </div>
+</div>
 <div class="mode tools-mode" id="mode-units" data-mode="units" hidden>
   <div class="sheet-inner">
     <h2 class="sr-only">Units</h2>
@@ -585,6 +619,9 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 </script>
 <script>
 /*__CPLX_JS__*/
+</script>
+<script>
+/*__MATHX_JS__*/
 </script>
 <script>
 /*__PROG_JS__*/
@@ -1990,6 +2027,384 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     accept: function (v) { var n = Math.round(Number(v)); if (isFinite(n)) insert(P.toBase(BigInt(n), st.base, st.bits, st.signed)); }
   });
   render();
+})();
+</script>
+<script>
+// ---------- Math mode: solver, integral/derivative, statistics, tolerance, matrices, plot, Bode ----------
+(function () {
+  'use strict';
+  var M = window.MATHX, X = window.CPLX, $ = function (id) { return document.getElementById(id); }, store = PC.store, buzz = PC.buzz;
+  var st = store.get('math', {});
+  var DEF = {
+    tab: 'solve', calcMode: 'int', statMode: 'one', bodeMode: 'lp',
+    solve: { eq: 'x^3 − 2x = 5', from: '-100', to: '100' },
+    calculus: { f: 'sin(x)^2', a: '0', b: 'π', x0: '1' },
+    stat: { list: '4k7 4k68 4k72 4k69 4k75 4k71', xs: '0 10 20 30 40', ys: '1.02 1.06 1.10 1.15 1.19' },
+    tol: { expr: '12 × R2/(R1 + R2)', parts: [['R1', '10k', '1'], ['R2', '4k7', '1'], ['', '', ''], ['', '', '']] },
+    matrix: { n: 3, a: [['2', '1', '-1'], ['-3', '-1', '2'], ['-2', '1', '2'], ['', '', '', ''], ['', '', '', '']], b: ['8', '-11', '-3', ''] },
+    plot: { f: 'sin(x)', g: 'cos(x)', from: '-2π', to: '2π' },
+    bode: { h: '1/(1 + jω×10k×10n)', from: '10', to: '1M' }
+  };
+  for (var k in DEF) if (!st.hasOwnProperty(k)) st[k] = DEF[k];
+  function save() { store.set('math', st); }
+  function h(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function num(txt) { return M.value(txt); }
+  function fmt(v, unit) { if (!isFinite(v)) return String(v); return unit != null ? SI.format(v, 6) + unit : String(Number(v.toPrecision(8))); }
+  function status(msg) { var s = $('mStatus'); s.className = 'tool-status ' + (msg ? 'err' : 'ok'); s.textContent = msg || ''; }
+  function card(title) { var c = h('section', 'result'); c.appendChild(h('h3', 'step', title)); return c; }
+  function row(label, v, unit, note) {
+    var r = h('div', 'out'); r.appendChild(h('span', 'out-label', label));
+    if (note) r.appendChild(h('span', 'out-note', note));
+    r.appendChild(h('span', 'out-val', typeof v === 'number' ? fmt(v, unit) : v));
+    if (typeof v === 'number' && isFinite(v)) {
+      var u = h('button', 'use', 'Use'); u.setAttribute('aria-label', 'Use ' + label + ' in the calculator');
+      u.addEventListener('click', function () { buzz(); PC.deliver(v); });
+      r.appendChild(u);
+    }
+    return r;
+  }
+  // text field bound to st[group][key]; onChange re-runs the tab
+  function field(group, key, label, opts) {
+    opts = opts || {};
+    var w = h('div', 'field'), id = 'm-' + group + '-' + key, lab = h('label', null, label + ' '); lab.htmlFor = id;
+    if (opts.unit) lab.appendChild(h('span', 'unit', '(' + opts.unit + ')'));
+    w.appendChild(lab);
+    var inp = h(opts.area ? 'textarea' : 'input', opts.area ? 'm-area' : null);
+    inp.id = id; if (!opts.area) inp.type = 'text';
+    inp.value = st[group][key];
+    ['autocomplete', 'autocorrect', 'autocapitalize'].forEach(function (a) { inp.setAttribute(a, 'off'); }); inp.spellcheck = false;
+    inp.addEventListener('input', function () { st[group][key] = inp.value; save(); update(); });
+    w.appendChild(inp);
+    if (opts.wide) w.style.gridColumn = '1 / -1';
+    return w;
+  }
+  function chips(list, cur, onPick) {
+    var box = $('mModes'); box.textContent = ''; box.hidden = !list;
+    (list || []).forEach(function (m) {
+      var b = h('button', null, m[1]); b.setAttribute('aria-pressed', String(m[0] === cur));
+      b.addEventListener('click', function () { buzz(); onPick(m[0]); render(); });
+      box.appendChild(b);
+    });
+  }
+  var out = null, update = function () {};
+
+  // ---------- plotting on a canvas ----------
+  function colors() {
+    var cs = getComputedStyle(document.body);
+    return { fg: cs.getPropertyValue('--fg').trim() || '#000', muted: cs.getPropertyValue('--muted').trim() || '#888', line: cs.getPropertyValue('--line').trim() || '#ccc',
+      a: cs.getPropertyValue('--eq').trim() || '#2563eb', b: cs.getPropertyValue('--prefix').trim() || '#c2410c' };
+  }
+  function axisText(v, log) { return log ? SI.format(v, 2) : (Math.abs(v) < 1e-12 ? '0' : SI.format(v, 3)); }
+  // series: [{ xs, ys, color }]; o: { xlog, ymin, ymax, xfmt, yfmt, readout(x) → text }
+  function plot(o) {
+    var wrap = h('div', 'm-plot'), cv = h('canvas'), read = h('div', 'm-read'); read.hidden = true;
+    wrap.appendChild(cv); wrap.appendChild(read);
+    cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', o.label || 'Plot');
+    var cursor = null;
+    function X(v) { return o.xlog ? Math.log10(v) : v; }
+    function draw() {
+      var dpr = window.devicePixelRatio || 1, W = wrap.clientWidth || 340, H = 240;
+      cv.width = W * dpr; cv.height = H * dpr;
+      var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+      var col = colors(), L = 46, R = 8, T = 10, B = 22, x0 = X(o.xmin), x1 = X(o.xmax), y0 = o.ymin, y1 = o.ymax;
+      function px(x) { return L + (X(x) - x0) / (x1 - x0) * (W - L - R); }
+      function py(y) { return T + (y1 - y) / (y1 - y0) * (H - T - B); }
+      c.font = '10px ' + getComputedStyle(document.body).fontFamily; c.lineWidth = 1;
+      // grid
+      c.strokeStyle = col.line; c.fillStyle = col.muted; c.textAlign = 'center';
+      if (o.xlog) {
+        for (var d = Math.ceil(x0); d <= Math.floor(x1); d++) {
+          for (var m = 1; m < 10; m++) {
+            var lx = Math.log10(m) + d; if (lx < x0 || lx > x1) continue;
+            var gx = L + (lx - x0) / (x1 - x0) * (W - L - R);
+            c.globalAlpha = m === 1 ? 1 : 0.35; c.beginPath(); c.moveTo(gx, T); c.lineTo(gx, H - B); c.stroke();
+            if (m === 1) { c.globalAlpha = 1; c.fillText(axisText(Math.pow(10, d), true), gx, H - 7); }
+          }
+        }
+        c.globalAlpha = 1;
+      } else {
+        var sx = M.niceStep(o.xmax - o.xmin, 6);
+        for (var gxv = Math.ceil(o.xmin / sx) * sx; gxv <= o.xmax + sx * 1e-9; gxv += sx) {
+          var g = px(gxv); c.beginPath(); c.moveTo(g, T); c.lineTo(g, H - B); c.stroke(); c.fillText(axisText(gxv), g, H - 7);
+        }
+      }
+      var sy = M.niceStep(y1 - y0, 5); c.textAlign = 'right';
+      for (var gy = Math.ceil(y0 / sy) * sy; gy <= y1 + sy * 1e-9; gy += sy) {
+        var yy = py(gy); c.beginPath(); c.moveTo(L, yy); c.lineTo(W - R, yy); c.stroke(); c.fillText(o.yfmt ? o.yfmt(gy) : axisText(gy), L - 4, yy + 3);
+      }
+      // axes through zero
+      c.strokeStyle = col.muted;
+      if (!o.xlog && o.xmin < 0 && o.xmax > 0) { c.beginPath(); c.moveTo(px(0), T); c.lineTo(px(0), H - B); c.stroke(); }
+      if (y0 < 0 && y1 > 0) { c.beginPath(); c.moveTo(L, py(0)); c.lineTo(W - R, py(0)); c.stroke(); }
+      // series
+      c.save(); c.beginPath(); c.rect(L, T, W - L - R, H - T - B); c.clip();
+      o.series.forEach(function (sr) {
+        c.strokeStyle = col[sr.color] || sr.color; c.lineWidth = 2; c.beginPath();
+        var pen = false;
+        for (var i = 0; i < sr.xs.length; i++) {
+          var yv = sr.ys[i];
+          if (!isFinite(yv) || (i > 0 && isFinite(sr.ys[i - 1]) && Math.abs(yv - sr.ys[i - 1]) > (y1 - y0) * 4)) { pen = false; if (!isFinite(yv)) continue; }
+          var qx = px(sr.xs[i]), qy = py(Math.max(y0 - (y1 - y0) * 2, Math.min(y1 + (y1 - y0) * 2, yv)));
+          if (pen) c.lineTo(qx, qy); else c.moveTo(qx, qy);
+          pen = true;
+        }
+        c.stroke();
+      });
+      if (o.marks) o.marks.forEach(function (mk) {
+        c.strokeStyle = col.muted; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(px(mk), T); c.lineTo(px(mk), H - B); c.stroke(); c.setLineDash([]);
+      });
+      if (cursor != null) {
+        c.strokeStyle = col.fg; c.lineWidth = 1; c.beginPath(); c.moveTo(cursor, T); c.lineTo(cursor, H - B); c.stroke();
+      }
+      c.restore();
+      wrap._px2x = function (p) { var v = x0 + (p - L) / (W - L - R) * (x1 - x0); return o.xlog ? Math.pow(10, v) : v; };
+    }
+    function move(e) {
+      var r = cv.getBoundingClientRect(), p = e.clientX - r.left;
+      cursor = p; var xv = wrap._px2x(p);
+      if (xv < o.xmin || xv > o.xmax) { cursor = null; read.hidden = true; draw(); return; }
+      read.textContent = o.readout(xv); read.hidden = false; draw();
+    }
+    cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); move(e); });
+    cv.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType === 'mouse') move(e); });
+    cv.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { cursor = null; read.hidden = true; draw(); } });
+    setTimeout(draw, 0);
+    wrap.redraw = draw;
+    return wrap;
+  }
+  window.addEventListener('resize', function () { document.querySelectorAll('#mode-math .m-plot').forEach(function (w) { if (w.redraw) w.redraw(); }); });
+
+  // ---------- tabs ----------
+  var TABS = {
+    solve: {
+      hint: 'Finds every real root in the range. Write an equation with = or an expression that equals 0. Trig in radians. Functions: sin cos tan asin acos atan sinh cosh tanh exp ln log sqrt abs; SI prefixes and ∥ work: 1/(2π·x·10n) = 1k.',
+      build: function (b) {
+        var g = h('div', 'm-row'); g.appendChild(field('solve', 'eq', 'Equation in x', { wide: true }));
+        g.appendChild(field('solve', 'from', 'From')); g.appendChild(field('solve', 'to', 'To')); b.appendChild(g);
+      },
+      run: function () {
+        var s = st.solve, roots = M.solve(s.eq, num(s.from), num(s.to)), c = card(roots.length ? 'Roots' : 'Result');
+        if (!roots.length) c.appendChild(h('p', 'result-empty', 'No real root between ' + s.from + ' and ' + s.to + '. Widen the range or check the equation.'));
+        roots.forEach(function (x, i) { c.appendChild(row('x' + '₁₂₃₄₅₆₇₈₉'.charAt(i) + (i > 8 ? i + 1 : ''), x)); });
+        if (roots.length >= 20) c.appendChild(h('p', 'result-empty', 'Showing the first 20 roots.'));
+        return c;
+      }
+    },
+    calculus: {
+      modes: [['int', '∫ Integral'], ['der', 'd/dx Derivative']], key: 'calcMode',
+      hint: function () { return st.calcMode === 'int' ? 'Definite integral of f(x) from a to b (adaptive Simpson). Trig in radians.' : 'f(x), f′(x) and f″(x) at a point (central differences with Richardson extrapolation).'; },
+      build: function (b) {
+        var g = h('div', 'm-row'); g.appendChild(field('calculus', 'f', 'f(x)', { wide: true }));
+        if (st.calcMode === 'int') { g.appendChild(field('calculus', 'a', 'From a')); g.appendChild(field('calculus', 'b', 'To b')); }
+        else g.appendChild(field('calculus', 'x0', 'At x'));
+        b.appendChild(g);
+      },
+      run: function () {
+        var s = st.calculus, f = M.compile(s.f), c = card('Result');
+        if (st.calcMode === 'int') {
+          var a = num(s.a), bb = num(s.b), v = M.integrate(f, a, bb);
+          c.appendChild(row('∫ f(x) dx', v)); c.appendChild(row('Mean value on [a, b]', v / (bb - a)));
+        } else {
+          var x = num(s.x0);
+          c.appendChild(row('f(x)', f(x))); c.appendChild(row('f′(x)', M.derivative(f, x))); c.appendChild(row('f″(x)', M.derivative(f, x, 2)));
+        }
+        return c;
+      }
+    },
+    stat: {
+      modes: [['one', 'One list'], ['xy', 'x, y pairs']], key: 'statMode',
+      hint: function () { return st.statMode === 'one' ? 'Values separated by spaces, commas or new lines. SI prefixes work: 4k7 4k68 4k72.' : 'Linear regression y = a + b·x. Enter x and y values in the same order.'; },
+      build: function (b) {
+        if (st.statMode === 'one') b.appendChild(field('stat', 'list', 'Values', { area: true }));
+        else { var g = h('div', 'm-row'); g.appendChild(field('stat', 'xs', 'x values', { area: true })); g.appendChild(field('stat', 'ys', 'y values', { area: true })); b.appendChild(g); }
+      },
+      run: function () {
+        var c = card('Statistics');
+        if (st.statMode === 'one') {
+          var o = M.stats(M.parseList(st.stat.list));
+          c.appendChild(row('Count n', o.n)); c.appendChild(row('Mean x̄', o.mean, '')); c.appendChild(row('Median', o.median, ''));
+          c.appendChild(row('Std dev s (sample)', o.s, '')); c.appendChild(row('Std dev σ (population)', o.sigma, ''));
+          if (isFinite(o.cv)) c.appendChild(row('s / x̄', Number(o.cv.toPrecision(4)) + ' %'));
+          c.appendChild(row('Min', o.min, '')); c.appendChild(row('Max', o.max, '')); c.appendChild(row('Range', o.range, ''));
+          c.appendChild(row('Sum Σx', o.sum, '')); c.appendChild(row('Σx²', o.sum2, '')); c.appendChild(row('RMS', o.rms, ''));
+        } else {
+          var xs = M.parseList(st.stat.xs), ys = M.parseList(st.stat.ys), r = M.regression(xs, ys);
+          c.appendChild(row('Intercept a', r.a, '')); c.appendChild(row('Slope b', r.b, '')); c.appendChild(row('Correlation r', r.r));
+          c.appendChild(row('r²', r.r * r.r));
+          var pts = xs.map(function (x, i) { return [x, ys[i]]; });
+          var lo = Math.min.apply(null, xs), hi = Math.max.apply(null, xs), pad = (hi - lo) * 0.05 || 1;
+          var ymin = Math.min.apply(null, ys), ymax = Math.max.apply(null, ys), yp = (ymax - ymin) * 0.1 || 1;
+          var line = { xs: [lo - pad, hi + pad], ys: [r.a + r.b * (lo - pad), r.a + r.b * (hi + pad)], color: 'a' };
+          var dots = { xs: [], ys: [], color: 'b' };
+          pts.forEach(function (p) { dots.xs.push(p[0], p[0], NaN); dots.ys.push(p[1] - yp * 0.15, p[1] + yp * 0.15, NaN); });
+          var wrap = h('div'); wrap.appendChild(c);
+          wrap.appendChild(plot({ series: [line, dots], xmin: lo - pad, xmax: hi + pad, ymin: ymin - yp, ymax: ymax + yp, label: 'Regression line',
+            readout: function (x) { return 'x = ' + fmt(x, '') + '\ny = ' + fmt(r.a + r.b * x, ''); } }));
+          return wrap;
+        }
+        return c;
+      }
+    },
+    tol: {
+      hint: 'Worst case over all tolerance corners and a Monte Carlo run (10 000 builds, each part normal with the tolerance as 3σ). Name the parts as you like and use the names in the expression.',
+      build: function (b) {
+        b.appendChild((function () { var g = h('div', 'm-row'); g.appendChild(field('tol', 'expr', 'Expression', { wide: true })); return g; })());
+        var t = h('div', 'm-tol'); ['Name', 'Nominal', 'Tolerance ±%'].forEach(function (x) { t.appendChild(h('span', 'm-lab', x)); });
+        st.tol.parts.forEach(function (p, i) {
+          p.forEach(function (v, j) {
+            var inp = h('input'); inp.type = 'text'; inp.value = v; inp.setAttribute('aria-label', ['Name', 'Nominal', 'Tolerance'][j] + ' ' + (i + 1));
+            inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('autocomplete', 'off'); inp.spellcheck = false;
+            inp.addEventListener('input', function () { st.tol.parts[i][j] = inp.value; save(); update(); });
+            t.appendChild(inp);
+          });
+        });
+        b.appendChild(t);
+      },
+      run: function () {
+        var parts = st.tol.parts.filter(function (p) { return p[0].trim(); }).map(function (p) { return { name: p[0].trim(), nominal: num(p[1]), tol: p[2].trim() ? num(p[2]) : 0 }; });
+        var r = M.tolerance(st.tol.expr, parts), c = card('Result');
+        c.appendChild(row('Nominal', r.nominal, ''));
+        c.appendChild(row('Worst case min', r.min, '', pct(r.minPct))); c.appendChild(row('Worst case max', r.max, '', pct(r.maxPct)));
+        c.appendChild(row('Monte Carlo σ', r.sd, '', '±' + Number(r.sdPct.toPrecision(3)) + ' %'));
+        c.appendChild(row('Monte Carlo ±3σ', 3 * r.sd, '', '±' + Number((3 * r.sdPct).toPrecision(3)) + ' %'));
+        return c;
+      }
+    },
+    matrix: {
+      hint: 'Square matrix A and vector b: det A, inverse A⁻¹ and the solution of A·x = b (for example node equations). Empty cells are 0.',
+      build: function (b) {
+        var n = st.matrix.n, seg = h('div', 'modes'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Size');
+        [2, 3, 4].forEach(function (k) { var x = h('button', null, k + '×' + k); x.setAttribute('aria-pressed', String(k === n)); x.addEventListener('click', function () { buzz(); st.matrix.n = k; save(); render(); }); seg.appendChild(x); });
+        b.appendChild(seg);
+        var g = h('div', 'm-grid'); g.style.gridTemplateColumns = 'repeat(' + n + ', minmax(0, 1fr)) 14px minmax(0, 1fr)';
+        for (var i = 0; i < n; i++) {
+          for (var j = 0; j <= n; j++) {
+            if (j === n) g.appendChild(h('span', 'm-lab', i === 0 ? 'b' : ''));
+            (function (i, j) {
+              var inp = h('input'); inp.type = 'text'; inp.inputMode = 'decimal';
+              var isB = j === n; inp.value = isB ? (st.matrix.b[i] || '') : ((st.matrix.a[i] || [])[j] || '');
+              inp.setAttribute('aria-label', isB ? 'b' + (i + 1) : 'A row ' + (i + 1) + ' column ' + (j + 1));
+              inp.addEventListener('input', function () {
+                if (isB) st.matrix.b[i] = inp.value; else { st.matrix.a[i] = st.matrix.a[i] || []; st.matrix.a[i][j] = inp.value; }
+                save(); update();
+              });
+              g.appendChild(inp);
+            })(i, j);
+          }
+        }
+        b.appendChild(g);
+      },
+      run: function () {
+        var n = st.matrix.n, A = [], bv = [];
+        function cell(t) { return t && String(t).trim() ? num(t) : 0; }
+        for (var i = 0; i < n; i++) { A.push([]); for (var j = 0; j < n; j++) A[i].push(cell((st.matrix.a[i] || [])[j])); bv.push(cell(st.matrix.b[i])); }
+        var wrap = h('div', 'm-body'), c = card('Result'), d = M.det(A);
+        c.appendChild(row('det A', d));
+        if (d !== 0) {
+          var x = M.solveLinear(A, bv);
+          x.forEach(function (v, k) { c.appendChild(row('x' + '₁₂₃₄'.charAt(k), Math.abs(v) < 1e-14 ? 0 : v)); });
+          var inv = M.inverse(A), c2 = card('Inverse A⁻¹'), m = h('div', 'm-mat'); m.style.gridTemplateColumns = 'repeat(' + n + ', auto)';
+          inv.forEach(function (r) { r.forEach(function (v) { m.appendChild(h('span', null, Math.abs(v) < 1e-14 ? '0' : String(Number(v.toPrecision(5))))); }); });
+          c2.appendChild(m); wrap.appendChild(c); wrap.appendChild(c2);
+        } else { c.appendChild(h('p', 'result-empty', 'det A = 0: the matrix has no inverse and A·x = b has no unique solution.')); wrap.appendChild(c); }
+        return wrap;
+      }
+    },
+    plot: {
+      hint: 'Up to two functions of x. Drag on the plot to read values. Trig in radians; SI prefixes work in numbers.',
+      build: function (b) {
+        var g = h('div', 'm-row'); g.appendChild(field('plot', 'f', 'f(x)')); g.appendChild(field('plot', 'g', 'g(x), optional'));
+        g.appendChild(field('plot', 'from', 'x from')); g.appendChild(field('plot', 'to', 'x to')); b.appendChild(g);
+      },
+      run: function () {
+        var p = st.plot, a = num(p.from), bb = num(p.to);
+        if (!(bb > a)) throw new M.MathError('"x to" must be above "x from"');
+        var fs = [p.f, p.g].filter(function (x) { return x && x.trim(); }).map(function (x) { return M.compile(x); });
+        if (!fs.length) throw new M.MathError('Enter f(x)');
+        var ss = fs.map(function (f) { return M.sample(f, a, bb, 600); });
+        var lo = Math.min.apply(null, ss.map(function (x) { return x.ymin; })), hi = Math.max.apply(null, ss.map(function (x) { return x.ymax; })), pad = (hi - lo) * 0.08;
+        var wrap = h('div', 'm-body'), lg = h('div', 'm-legend');
+        ['f', 'g'].slice(0, fs.length).forEach(function (n, i) { var s = h('span'); var sw = h('i'); sw.style.background = colors()[i ? 'b' : 'a']; s.appendChild(sw); s.appendChild(document.createTextNode(n + '(x) = ' + (i ? p.g : p.f))); lg.appendChild(s); });
+        wrap.appendChild(lg);
+        wrap.appendChild(plot({ series: ss.map(function (s, i) { return { xs: s.xs, ys: s.ys, color: i ? 'b' : 'a' }; }), xmin: a, xmax: bb, ymin: lo - pad, ymax: hi + pad, label: 'Plot of f(x)',
+          readout: function (x) { return 'x = ' + fmt(x, '') + fs.map(function (f, i) { return '\n' + (i ? 'g' : 'f') + ' = ' + fmt(f(x), ''); }).join(''); } }));
+        var roots = []; try { roots = M.solve(p.f, a, bb, 1200); } catch (e) {}
+        if (roots.length) { var c = card('Zeros of f'); roots.slice(0, 6).forEach(function (x, i) { c.appendChild(row('x' + '₁₂₃₄₅₆'.charAt(i), x)); }); wrap.appendChild(c); }
+        return wrap;
+      }
+    },
+    bode: {
+      modes: [['lp', 'RC low-pass'], ['hp', 'RC high-pass'], ['bp', 'RLC band-pass'], ['custom', 'Custom']], key: 'bodeMode',
+      pick: function (m) {
+        var P = { lp: '1/(1 + jω×10k×10n)', hp: 'jω×10k×10n/(1 + jω×10k×10n)', bp: '100/(100 + jω×10m + 1/(jω×1µ))' };
+        if (P[m]) { st.bode.h = P[m]; if (m === 'bp') { st.bode.from = '100'; st.bode.to = '100k'; } else { st.bode.from = '10'; st.bode.to = '1M'; } }
+      },
+      hint: 'Transfer function H as a complex expression in ω = 2πf with j, as in the Complex tool. Presets fill it in; edit the values to your circuit.',
+      build: function (b) {
+        var g = h('div', 'm-row'); g.appendChild(field('bode', 'h', 'H(jω)', { wide: true }));
+        g.appendChild(field('bode', 'from', 'f from', { unit: 'Hz' })); g.appendChild(field('bode', 'to', 'f to', { unit: 'Hz' })); b.appendChild(g);
+      },
+      run: function () {
+        var p = st.bode, f0 = num(p.from), f1 = num(p.to);
+        if (!(f0 > 0 && f1 > f0)) throw new M.MathError('Frequencies: from must be above 0 and below to');
+        X.evaluate(p.h, { f: f0 });
+        var n = 400, fs = [], mag = [], ph = [];
+        for (var i = 0; i <= n; i++) {
+          var f = f0 * Math.pow(f1 / f0, i / n), z = X.evaluate(p.h, { f: f });
+          fs.push(f); mag.push(20 * Math.log10(X.abs(z))); ph.push(X.arg(z) * 180 / Math.PI);
+        }
+        // unwrap phase
+        for (var u = 1; u < ph.length; u++) { while (ph[u] - ph[u - 1] > 180) ph[u] -= 360; while (ph[u] - ph[u - 1] < -180) ph[u] += 360; }
+        var mx = Math.max.apply(null, mag.filter(isFinite)), imax = mag.indexOf(mx), marks = [], cuts = [];
+        for (var k = 1; k < fs.length; k++) {
+          var a3 = mx - 3.0103;
+          if ((mag[k - 1] - a3) * (mag[k] - a3) < 0) {
+            var t = (a3 - mag[k - 1]) / (mag[k] - mag[k - 1]), fc = fs[k - 1] * Math.pow(fs[k] / fs[k - 1], t);
+            cuts.push(fc); marks.push(fc);
+          }
+        }
+        function rng(arr, step) { var a = arr.filter(isFinite), lo = Math.min.apply(null, a), hi = Math.max.apply(null, a); if (hi - lo < step) { lo -= step / 2; hi += step / 2; } return [Math.floor(lo / step) * step, Math.ceil(hi / step) * step]; }
+        var mr = rng(mag, 10), pr = rng(ph, 45);
+        function at(f) { var z = X.evaluate(p.h, { f: f }); return 'f = ' + SI.format(f, 4) + 'Hz\n' + Number((20 * Math.log10(X.abs(z))).toFixed(2)) + ' dB  ' + Number((X.arg(z) * 180 / Math.PI).toFixed(1)) + '°'; }
+        var wrap = h('div', 'm-body');
+        wrap.appendChild(h('h3', 'step', 'Magnitude, dB'));
+        wrap.appendChild(plot({ series: [{ xs: fs, ys: mag, color: 'a' }], xlog: true, xmin: f0, xmax: f1, ymin: mr[0], ymax: mr[1], marks: marks, label: 'Bode magnitude', yfmt: function (v) { return String(Math.round(v)); }, readout: at }));
+        wrap.appendChild(h('h3', 'step', 'Phase, degrees'));
+        wrap.appendChild(plot({ series: [{ xs: fs, ys: ph, color: 'b' }], xlog: true, xmin: f0, xmax: f1, ymin: pr[0], ymax: pr[1], marks: marks, label: 'Bode phase', yfmt: function (v) { return String(Math.round(v)); }, readout: at }));
+        var c = card('Key points');
+        c.appendChild(row('Peak gain', Number(mx.toFixed(2)) + ' dB at ' + SI.format(fs[imax], 4) + 'Hz'));
+        cuts.forEach(function (fc, i) { c.appendChild(row('−3 dB point' + (cuts.length > 1 ? ' ' + (i + 1) : ''), fc, 'Hz')); });
+        if (!cuts.length) c.appendChild(h('p', 'result-empty', 'No −3 dB point in this range.'));
+        wrap.appendChild(c);
+        return wrap;
+      }
+    }
+  };
+  function pct(p) { return (p >= 0 ? '+' : '−') + Math.abs(p).toFixed(2) + ' %'; }
+
+  function render() {
+    var tab = TABS[st.tab] ? st.tab : 'solve', T = TABS[tab];
+    document.querySelectorAll('#mTabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); });
+    chips(T.modes, T.key ? st[T.key] : null, function (m) { st[T.key] = m; if (T.pick) T.pick(m); save(); });
+    $('mHint').textContent = typeof T.hint === 'function' ? T.hint() : T.hint;
+    var body = $('mBody'); body.textContent = '';
+    T.build(body);
+    out = h('div', 'm-out'); body.appendChild(out);
+    var timer = null;
+    update = function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        out.textContent = '';
+        try { out.appendChild(T.run()); status(null); }
+        catch (e) { status(e && e.message ? e.message : 'Cannot calculate with these values'); }
+      }, 120);
+    };
+    update();
+  }
+  document.querySelectorAll('#mTabs button').forEach(function (b) {
+    b.addEventListener('click', function () { buzz(); st.tab = b.dataset.tab; save(); render(); });
+  });
+  PC.register({ id: 'math', title: 'Math', el: $('mode-math'), show: render });
 })();
 </script>
 <script>

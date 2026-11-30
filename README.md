@@ -22,6 +22,7 @@ The mode bar at the top switches between:
   - School precedence: −2² = −4, 1÷2π = 1/(2π).
 - **SI**: the SI-prefix calculator (details below).
 - **Prog**: programmer's calculator. Input in HEX, DEC, OCT or BIN (tap a row to switch; the value is converted), word size 8/16/32/64 bits, signed (two's complement) or unsigned. Operators AND, OR, XOR, NOT, NAND, NOR, <<, >> (arithmetic when signed), >>>, ROL, ROR, MOD, + − × ÷ (integer). Prefixes 0x, 0b, 0o override the base. Every bit is shown and can be flipped with a tap.
+- **Math**: Solve (all real roots of an equation in a range), ∫ d/dx (definite integral, first and second derivative), Stat (mean, median, s, σ, min/max, RMS; linear regression with a plot), Tolerance (worst case and Monte Carlo of any expression with toleranced parts), Matrix (2×2 to 4×4: det, inverse, solve A·x = b), Plot (two functions, drag to read values), Bode (magnitude and phase of a complex H(jω), −3 dB points, presets). Expressions take SI prefixes, RKM and ∥.
 - **Tools**: voltage divider, RC/LC/RL filters and RC charge/discharge, LED resistor, Ohm's law and battery life, op-amp gain and LM317 feedback (with standard-value pairs), 555 timer, two-resistor match, ADC resolution and codes, wavelength and microstrip impedance. **Use** sends a value back to the mode you came from.
 
 Spec: [FRS for the natural-display calculator](https://claude.ai/artifact/AcqSq5xUik52hkEdxWATqi).
@@ -84,6 +85,7 @@ After the first launch the app works without internet.
 | `src/codes.js` | Component markings: colour bands, SMD resistor codes, capacitor codes. Depends only on `si.js`. |
 | `src/prog.js` | Prog mode core: integer expressions with word size and two's complement, bit operations, base formatting (BigInt). |
 | `src/complex.js` | Complex numbers and impedance: expression parser with j, polar entry, ∥; series/parallel RLC. Depends only on `si.js`. |
+| `src/mathx.js` | Math mode core: expression compiler, solver, integral, derivative, statistics, regression, tolerance analysis, matrices, plot sampling. |
 | `src/games.js` | Hidden logic games (Code, Flip, Slide). The same hidden panel (hold the Haptics button) also has Device info and About. About is also linked at the bottom of Tools. |
 | `test/*.test.js` | Unit tests (`node:test`). |
 | `test/e2e.js`, `test/e2e-calc.js` | Browser checks of the built app. |
