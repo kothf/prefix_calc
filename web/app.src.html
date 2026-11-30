@@ -489,7 +489,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
       <h2 id="toolsTitle" class="sr-only" tabindex="-1">Tools</h2>
     </div>
     <div class="tabs" role="tablist" id="toolTabs">
-      <button role="tab" data-tab="divider">Divider</button><button role="tab" data-tab="rc">RC / RL</button><button role="tab" data-tab="led">LED</button><button role="tab" data-tab="ohm">Power</button><button role="tab" data-tab="opamp">Op-amp</button><button role="tab" data-tab="t555">555</button><button role="tab" data-tab="match">R match</button><button role="tab" data-tab="adc">ADC</button><button role="tab" data-tab="rf">RF</button><button role="tab" data-tab="codes">Codes</button>
+      <button role="tab" data-tab="divider">Divider</button><button role="tab" data-tab="rc">RC / RL</button><button role="tab" data-tab="led">LED</button><button role="tab" data-tab="ohm">Power</button><button role="tab" data-tab="opamp">Op-amp</button><button role="tab" data-tab="t555">555</button><button role="tab" data-tab="match">R match</button><button role="tab" data-tab="adc">ADC</button><button role="tab" data-tab="rf">RF</button><button role="tab" data-tab="codes">Codes</button><button role="tab" data-tab="cplx">Complex</button>
     </div>
     <div class="modes" id="toolModes" role="group" aria-label="What to calculate"></div>
     <p class="tool-hint" id="toolHint"></p>
@@ -564,6 +564,9 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 </script>
 <script>
 /*__CODES_JS__*/
+</script>
+<script>
+/*__CPLX_JS__*/
 </script>
 <script>
 /*__PROG_JS__*/
@@ -1364,6 +1367,11 @@ header h1 b { color: var(--prefix); font-weight: 600; }
       { id: 'smd', label: 'SMD resistor', custom: 'smd', hint: 'Read a code: 103, 4R7 (3-digit), 1002 (4-digit), 01C (EIA-96). Or type a value to get its codes.' },
       { id: 'cap', label: 'Capacitor', custom: 'cap', hint: 'Read a code: 104, 104K, 4R7, 4n7, 22 (plain number is pF). Or type a value to get its code.' }
     ] },
+    cplx: { modes: [
+      { id: 'cplx', label: 'Complex calc', custom: 'cplx', hint: 'Complex numbers with j: (100 + j50) ∥ 1k, 10∠45 (polar, degrees), 1/(jωC) with ω = 2πf from the frequency field. SI prefixes work: 4k7 + j2k2.' },
+      { id: 'rlcs', label: 'Series RLC', custom: 'rlcs', hint: 'Impedance of R, L and C in series at f. Leave a part empty to leave it out.' },
+      { id: 'rlcp', label: 'Parallel RLC', custom: 'rlcp', hint: 'Impedance of R, L and C in parallel at f. Leave a part empty to leave it out.' }
+    ] },
     rf: { modes: [
       { id: 'wavelength', label: 'Wavelength', solver: 'wavelength', hint: 'λ = c·VF / f. VF is 1 in air, about 0.66 in solid PE coax. Leave empty the value to find.',
         fields: [['f', 'Frequency f', 'Hz', '433M'], ['vf', 'Velocity factor', '', '1'], ['lambda', 'Wavelength λ', 'm', '']] },
@@ -1394,12 +1402,12 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     else { inp.removeAttribute('aria-invalid'); err.textContent = ''; err.hidden = true; }
   }
   // Units shown without SI prefixes (0.5 h, not 500 mh)
-  var PLAIN = { '': 1, '×': 1, '%': 1, 'dB': 1, 'bit': 1, 'h': 1, 'd': 1 };
+  var PLAIN = { '': 1, '×': 1, '%': 1, 'dB': 1, 'bit': 1, 'h': 1, 'd': 1, '°': 1 };
   function plainNum(v) { return String(Number(v.toPrecision(4))); }
   function fmtValue(v, unit) {
     if (unit === 'hex') return '0x' + Math.round(v).toString(16).toUpperCase();
     if (unit === 'bin') return Math.round(v).toString(2);
-    if (PLAIN[unit]) return plainNum(v) + (unit && unit !== 'bit' ? (unit === '×' || unit === '%' ? '' : ' ') + unit : '');
+    if (PLAIN[unit]) return plainNum(v) + (unit && unit !== 'bit' ? (unit === '×' || unit === '%' || unit === '°' ? '' : ' ') + unit : '');
     return SI.format(v, 4) + unit;
   }
   function fid(k) { return 'tf-' + currentMode().id + '-' + k; }
@@ -1559,7 +1567,78 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   function pctText(p) { return Math.abs(p) < 0.005 ? 'exact' : (p >= 0 ? '+' : '−') + Math.abs(p).toFixed(2) + '%'; }
   function tolText(t) { return t == null ? '' : '±' + t + ' %'; }
 
+  function zRows(c, z, f, u) {
+    c.appendChild(textRow('Rectangular', CPLX.rect(z, 4) + (u || '')));
+    c.appendChild(textRow('Polar', CPLX.polarText(z, 4).replace('∠', (u || '') + ' ∠')));
+    c.appendChild(outRow('Magnitude', CPLX.abs(z), u || ''));
+    c.appendChild(outRow('Phase', CPLX.arg(z) * 180 / Math.PI, '°'));
+    if (z.im !== 0) { c.appendChild(outRow(u ? 'Resistance R' : 'Real part', z.re, u || '')); c.appendChild(outRow(u ? 'Reactance X' : 'Imaginary part', z.im, u || '')); }
+    if (f > 0 && z.im !== 0) {
+      var eq = CPLX.equivalent(z, f);
+      if (eq.l != null) c.appendChild(outRow('Acts like L at f', eq.l, 'H'));
+      if (eq.c != null) c.appendChild(outRow('Acts like C at f', eq.c, 'F'));
+    }
+  }
+  function rlcPanel(topo) {
+    return function (box) {
+      var key = 'rlc' + topo[0], saved = codeSt[key] || { f: '1k', r: '100', l: '10m', c: '1µ' }, wrap = el('div', 'code-wide'), out = el('div'), fields = {};
+      var grid = el('div', 'fields');
+      function calc() {
+        out.textContent = '';
+        var v = {};
+        for (var k in fields) { var t = fields[k].querySelector('input').value.trim(); v[k] = t ? SI.evaluate(t) : null; }
+        var r = CPLX.rlc(v.f, v.r, v.l, v.c, topo), c = card('Impedance');
+        zRows(c, r.z, v.f, 'Ω');
+        if (r.f0) c.appendChild(outRow('Resonance f₀', r.f0, 'Hz'));
+        if (r.q) c.appendChild(outRow('Quality factor Q', r.q, ''));
+        out.appendChild(c);
+      }
+      [['f', 'Frequency f', 'Hz'], ['r', 'R', 'Ω'], ['l', 'L', 'H'], ['c', 'C', 'F']].forEach(function (d) {
+        fields[d[0]] = textField('rlc-' + topo + '-' + d[0], d[1], d[2], saved[d[0]] || '', function (txt) {
+          saved[d[0]] = txt; codeSt[key] = saved; saveCodes();
+          if (txt.trim()) SI.evaluate(txt);
+          try { calc(); $('toolStatus').className = 'tool-status ok'; $('toolStatus').textContent = ''; }
+          catch (e) { out.textContent = ''; $('toolStatus').className = 'tool-status err'; $('toolStatus').textContent = e.message; }
+        }, '10k, 4n7');
+        grid.appendChild(fields[d[0]]);
+      });
+      wrap.appendChild(grid); wrap.appendChild(out); box.appendChild(wrap);
+      for (var k in fields) fields[k].check(true);
+    };
+  }
+
   var CUSTOM = {
+    rlcs: rlcPanel('series'),
+    rlcp: rlcPanel('parallel'),
+    cplx: function (box) {
+      var wrap = el('div', 'code-wide'), out = el('div');
+      if (codeSt.cx == null) { codeSt.cx = '(100 + j50) ∥ 1k'; codeSt.cxf = '1k'; }
+      var fF, eF;
+      function calc() {
+        out.textContent = '';
+        var ft = fF.querySelector('input').value.trim(), f = ft ? SI.evaluate(ft) : null;
+        var txt = eF.querySelector('input').value;
+        if (!txt.trim()) return;
+        var z = CPLX.evaluate(txt, { f: f }), c = card('Result');
+        zRows(c, z, f); out.appendChild(c);
+      }
+      eF = textField('cx-expr', 'Expression', '', codeSt.cx, function (txt) { codeSt.cx = txt; saveCodes(); if (fF) calc(); }, '3 + j4, 10∠45, 1k ∥ 1/(jω·1µ)');
+      fF = textField('cx-f', 'Frequency for ω', 'Hz', codeSt.cxf, function (txt) { codeSt.cxf = txt; saveCodes(); if (txt.trim()) SI.evaluate(txt); calc(); }, '1k');
+      var keys = el('div', 'modes cx-keys');
+      ['j', '∠', '∥', 'ω', 'π', '√'].forEach(function (k) {
+        var b = el('button', null, k); b.setAttribute('aria-label', 'Insert ' + k);
+        b.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+        b.addEventListener('click', function () {
+          var inp = eF.querySelector('input'), a = inp.selectionStart == null ? inp.value.length : inp.selectionStart, e2 = inp.selectionEnd == null ? a : inp.selectionEnd;
+          var ins = k === '∥' ? ' ∥ ' : k;
+          inp.value = inp.value.slice(0, a) + ins + inp.value.slice(e2); inp.setSelectionRange(a + ins.length, a + ins.length);
+          inp.dispatchEvent(new Event('input')); buzz();
+        });
+        keys.appendChild(b);
+      });
+      wrap.appendChild(eF); wrap.appendChild(keys); wrap.appendChild(fF); wrap.appendChild(out); box.appendChild(wrap);
+      eF.check(true); fF.check(true);
+    },
     bands: function (box) {
       var n = codeSt.n, wrap = el('div', 'code-wide');
       var seg = el('div', 'modes'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Number of bands');

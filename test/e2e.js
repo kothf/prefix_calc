@@ -155,6 +155,11 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
   ok((await p.textContent('#toolFields')).includes('EIA-96, 1 %'), 'EIA-96 code decoded');
   await p.click('#toolModes button:text-is("Capacitor")'); await p.fill('#cap-value', '100n');
   ok((await p.textContent('#toolFields')).includes('104'), 'capacitor 100n → 104');
+  await p.click('#toolTabs button[data-tab="cplx"]'); await p.click('#toolModes button:text-is("Complex calc")');
+  await p.fill('#cx-expr', '(3 + j4) × (1 − j2)'); ok((await p.textContent('#toolFields')).includes('11 − j2'), 'complex product (3+j4)(1−j2) = 11 − j2');
+  await p.click('#toolModes button:text-is("Series RLC")');
+  await p.fill('#rlc-series-f', '1k'); await p.fill('#rlc-series-r', '100'); await p.fill('#rlc-series-l', ''); await p.fill('#rlc-series-c', '1µ');
+  ok((await p.textContent('#toolFields')).includes('100 − j159.2Ω'), 'series RC at 1 kHz: ' + (await p.textContent('#toolFields')).slice(0, 200));
   await p.click('#toolTabs button[data-tab="ohm"]'); await p.click('#toolModes button:text-is("Battery life")');
   ok(await ph('#tf-battery-hours') === '= 32 h', 'battery runtime: ' + await ph('#tf-battery-hours'));
   await p.click('#modeTabs button[data-mode="si"]');
