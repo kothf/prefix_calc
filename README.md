@@ -75,6 +75,32 @@ Every push to `main` deploys the PWA to GitHub Pages: https://kothf.github.io/pr
 
 After the first launch the app works without internet.
 
+## Install on Linux (desktop app)
+
+A desktop build (Tauri, uses the system WebKitGTK) is published as a `.deb` for Debian, Ubuntu and Linux Mint (Ubuntu 22.04 or newer).
+
+From the APT repository, so updates arrive with `sudo apt upgrade`:
+
+```sh
+wget -qO- https://kothf.github.io/apt/install.sh | sh
+sudo apt install prefixcalc
+```
+
+Or download `prefixcalc_<version>_amd64.deb` from [Releases](https://github.com/kothf/prefix_calc/releases/latest) and run `sudo apt install ./prefixcalc_<version>_amd64.deb`.
+
+## Releases (web and desktop together)
+
+Every push to `main` updates both versions:
+
+- **Web**: the `pages` workflow deploys the PWA to GitHub Pages.
+- **Desktop**: the `desktop` workflow builds `prefixcalc_<version>_amd64.deb`, creates the GitHub Release `v<version>` with it, and [kothf/apt](https://github.com/kothf/apt) publishes it in the APT repository within an hour (its sync runs hourly).
+
+Pushes that change only Markdown, tests or the licence do not make a new release.
+
+The version comes from `package.json` (`X.Y.Z`): if `vX.Y.Z` is not released yet it is used as is, otherwise the patch number goes one past the highest `vX.Y.*` release (0.1.0, 0.1.1, 0.1.2, …). For a bigger step, set a new `X.Y.0` in `package.json`. The **desktop** workflow can also be run by hand (Actions → desktop → Run workflow) with an exact version, and pushing a tag `vX.Y.Z` releases that version. Pull requests that touch the desktop build only build the `.deb` as a check.
+
+Building locally needs Rust and `libwebkit2gtk-4.1-dev librsvg2-dev`: `npm ci && npx tauri build --bundles deb` (or `npx tauri dev` for a window with the current build).
+
 ## Project layout
 
 | Path | Contents |
@@ -92,6 +118,7 @@ After the first launch the app works without internet.
 | `web/app.src.html` | The UI: mode shell, Calc, SI and Tools. The `src/*.js` cores are inlined into it at build time. |
 | `web/icons/` | App icon (SVG and PNG 180/192/512). |
 | `scripts/build.js` | PWA build. |
+| `src-tauri/` | Linux desktop wrapper (Tauri v2): window settings in `tauri.conf.json`, icons, menu entry. It packages `dist/pwa`. |
 
 ## Units mode
 

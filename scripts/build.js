@@ -69,7 +69,7 @@ const head = `<!doctype html>
 <body>
 `;
 const tail = `
-<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
+<script>if ('serviceWorker' in navigator && !window.__TAURI_INTERNALS__) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
 </body>
 </html>
 `;

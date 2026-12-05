@@ -6,10 +6,14 @@
   "scripts": {
     "test": "node --test test/si.test.js test/tools.test.js test/units.test.js test/natural.test.js test/games.test.js test/symbolic.test.js test/codes.test.js test/prog.test.js test/complex.test.js test/mathx.test.js",
     "build": "node scripts/build.js",
-    "test:e2e": "node scripts/build.js && node test/e2e.js"
+    "test:e2e": "node scripts/build.js && node test/e2e.js",
+    "tauri": "tauri"
   },
   "engines": {
     "node": ">=18"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
 }

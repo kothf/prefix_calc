@@ -1,0 +1,128 @@
+name: desktop
+
+# Builds the Linux desktop app (Tauri) as a .deb and attaches it to a GitHub Release.
+# kothf/apt picks up the .deb from the latest release of this repository and publishes it
+# in the APT repository (https://kothf.github.io/apt).
+#
+# Every push to main that changes the app releases a new version, together with the
+# Pages deploy of the web app, so the web version and the .deb stay in step.
+# Version: package.json holds X.Y.Z. If tag vX.Y.Z does not exist yet it is released as is,
+# otherwise the patch number goes one past the highest vX.Y.* tag. Bump X or Y in
+# package.json for a bigger step. A manual run can release an exact version.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'test/**', 'LICENSE']
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Exact version to release, e.g. 0.2.0 (empty = next automatic version)'
+        required: false
+  # Pull requests that touch the desktop build only build the .deb (no release).
+  pull_request:
+    paths: ['src-tauri/**', '.github/workflows/desktop.yml', 'package.json', 'package-lock.json', 'scripts/build.js']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-${{ github.event_name == 'pull_request' && github.ref || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  deb:
+    # Built on the oldest supported Ubuntu so the package also runs on older glibc
+    # (Ubuntu 22.04+, Debian 12+, Linux Mint 21+).
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        env:
+          INPUT: ${{ github.event.inputs.version }}
+        run: |
+          base="$(node -p 'require("./package.json").version')"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            v="$base"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            v="${GITHUB_REF_NAME#v}"
+          elif [ -n "$INPUT" ]; then
+            v="${INPUT#v}"
+          else
+            xy="${base%.*}"
+            tags="$(git ls-remote --tags --refs origin "v$xy.*" | sed 's#.*refs/tags/v##')"
+            if ! printf '%s\n' $tags | grep -qx "$base"; then
+              v="$base"
+            else
+              last="$(printf '%s\n' $tags | grep -E "^$xy\.[0-9]+$" | sort -t. -k3,3n | tail -1)"
+              v="$xy.$(( ${last##*.} + 1 ))"
+            fi
+          fi
+          if ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version must look like 1.2.3, got '$v'"; exit 1
+          fi
+          echo "Version $v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: System libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Set version ${{ steps.v.outputs.version }}
+        run: npm version "${{ steps.v.outputs.version }}" --no-git-tag-version --allow-same-version
+
+      - name: Build .deb
+        run: npx tauri build --bundles deb
+
+      - name: Check package
+        run: |
+          deb="src-tauri/target/release/bundle/deb/prefixcalc_${{ steps.v.outputs.version }}_amd64.deb"
+          dpkg-deb --info "$deb"
+          dpkg-deb --contents "$deb"
+          echo "DEB=$deb" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prefixcalc-deb
+          path: ${{ env.DEB }}
+
+      - name: Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.v.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$DEB" --clobber
+          else
+            gh release create "$TAG" "$DEB" --target "$GITHUB_SHA" --title "PrefixCalc $TAG" --latest \
+              --notes "Linux desktop app.
+
+          Install from the APT repository (updates come with \`sudo apt upgrade\`):
+          \`\`\`
+          wget -qO- https://kothf.github.io/apt/install.sh | sh
+          sudo apt install prefixcalc
+          \`\`\`
+
+          Or download the .deb below and run \`sudo apt install ./$(basename "$DEB")\`.
+
+          Web app (iPhone, Android, any browser): https://kothf.github.io/prefix_calc/"
+          fi
