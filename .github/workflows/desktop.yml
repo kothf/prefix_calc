@@ -10,6 +10,9 @@ name: desktop
 on:
   push:
     tags: ['v*']
+  # Pull requests that touch the desktop build only build the .deb (no release).
+  pull_request:
+    paths: ['src-tauri/**', '.github/workflows/desktop.yml', 'package.json', 'package-lock.json', 'scripts/build.js']
   workflow_dispatch:
     inputs:
       version:
@@ -36,7 +39,11 @@ jobs:
         env:
           INPUT: ${{ github.event.inputs.version }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then v="${GITHUB_REF_NAME#v}"; else v="${INPUT#v}"; fi
+          case "$GITHUB_EVENT_NAME" in
+            push) v="${GITHUB_REF_NAME#v}" ;;
+            pull_request) v="$(node -p 'require("./package.json").version')" ;;
+            *) v="${INPUT#v}" ;;
+          esac
           if ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::Version must look like 1.2.3, got '$v'"; exit 1
           fi
@@ -80,6 +87,7 @@ jobs:
           path: ${{ env.DEB }}
 
       - name: Release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ steps.v.outputs.version }}
