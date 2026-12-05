@@ -1,0 +1,10 @@
+[Desktop Entry]
+Categories={{categories}}
+Comment={{comment}}
+Exec={{exec}}
+StartupWMClass={{exec}}
+Icon={{icon}}
+Name=PrefixCalc
+Keywords=calculator;engineering;SI;electronics;
+Terminal=false
+Type=Application

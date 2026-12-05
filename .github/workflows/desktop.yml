@@ -1,0 +1,102 @@
+name: desktop
+
+# Builds the Linux desktop app (Tauri) as a .deb and attaches it to a GitHub Release.
+# kothf/apt picks up the .deb from the latest release of this repository and publishes it
+# in the APT repository (https://kothf.github.io/apt).
+#
+# Release: push a tag like v0.2.0, or run this workflow by hand with a version.
+# The tag sets the package version.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 0.2.0 (creates tag v0.2.0 on the selected branch)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deb:
+    # Built on the oldest supported Ubuntu so the package also runs on older glibc
+    # (Ubuntu 22.04+, Debian 12+, Linux Mint 21+).
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        env:
+          INPUT: ${{ github.event.inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then v="${GITHUB_REF_NAME#v}"; else v="${INPUT#v}"; fi
+          if ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version must look like 1.2.3, got '$v'"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: System libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Set version ${{ steps.v.outputs.version }}
+        run: npm version "${{ steps.v.outputs.version }}" --no-git-tag-version --allow-same-version
+
+      - name: Build .deb
+        run: npx tauri build --bundles deb
+
+      - name: Check package
+        run: |
+          deb="src-tauri/target/release/bundle/deb/prefixcalc_${{ steps.v.outputs.version }}_amd64.deb"
+          dpkg-deb --info "$deb"
+          dpkg-deb --contents "$deb"
+          echo "DEB=$deb" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prefixcalc-deb
+          path: ${{ env.DEB }}
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.v.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$DEB" --clobber
+          else
+            gh release create "$TAG" "$DEB" --target "$GITHUB_SHA" --title "PrefixCalc $TAG" --latest \
+              --notes "Linux desktop app.
+
+          Install from the APT repository (updates come with \`sudo apt upgrade\`):
+          \`\`\`
+          wget -qO- https://kothf.github.io/apt/install.sh | sh
+          sudo apt install prefixcalc
+          \`\`\`
+
+          Or download the .deb below and run \`sudo apt install ./$(basename "$DEB")\`.
+
+          Web app (iPhone, Android, any browser): https://kothf.github.io/prefix_calc/"
+          fi

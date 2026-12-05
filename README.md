@@ -75,6 +75,23 @@ Every push to `main` deploys the PWA to GitHub Pages: https://kothf.github.io/pr
 
 After the first launch the app works without internet.
 
+## Install on Linux (desktop app)
+
+A desktop build (Tauri, uses the system WebKitGTK) is published as a `.deb` for Debian, Ubuntu and Linux Mint (Ubuntu 22.04 or newer).
+
+From the APT repository, so updates arrive with `sudo apt upgrade`:
+
+```sh
+wget -qO- https://kothf.github.io/apt/install.sh | sh
+sudo apt install prefixcalc
+```
+
+Or download `prefixcalc_<version>_amd64.deb` from [Releases](https://github.com/kothf/prefix_calc/releases/latest) and run `sudo apt install ./prefixcalc_<version>_amd64.deb`.
+
+Releasing: push a tag `vX.Y.Z` (or run the **desktop** workflow by hand with a version). The workflow builds the `.deb`, sets its version from the tag and attaches it to a GitHub Release; [kothf/apt](https://github.com/kothf/apt) picks it up from the latest release within an hour.
+
+Building locally needs Rust and `libwebkit2gtk-4.1-dev librsvg2-dev`: `npm ci && npx tauri build --bundles deb` (or `npx tauri dev` for a window with the current build).
+
 ## Project layout
 
 | Path | Contents |
@@ -92,6 +109,7 @@ After the first launch the app works without internet.
 | `web/app.src.html` | The UI: mode shell, Calc, SI and Tools. The `src/*.js` cores are inlined into it at build time. |
 | `web/icons/` | App icon (SVG and PNG 180/192/512). |
 | `scripts/build.js` | PWA build. |
+| `src-tauri/` | Linux desktop wrapper (Tauri v2): window settings in `tauri.conf.json`, icons, menu entry. It packages `dist/pwa`. |
 
 ## Units mode
 
