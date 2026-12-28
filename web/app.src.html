@@ -730,7 +730,8 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   var st = {
     angle: store.get('angle', 'deg'), shift: false, hyp: false, done: false, showDec: false, eng: null,
     value: null, error: null, vars: store.get('vars', {}), history: store.get('calc:history', null), varMode: null,
-    fmt: store.get('calc:fmt', { mode: 'norm', n: 2 }), mixed: store.get('calc:mixed', false)
+    fmt: store.get('calc:fmt', { mode: 'norm', n: 2 }), mixed: store.get('calc:mixed', false),
+    ans: store.get('calc:ans', PC.ans), fixed: null // Ans of the current line; the result committed by "="
   };
   function fopts() { return { fmt: st.fmt, mixed: st.mixed }; }
   if (!st.history) {
@@ -742,8 +743,15 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   }
 
   // ---------- evaluation ----------
-  function env() { return { angle: st.angle, ans: PC.ans, vars: st.vars }; }
+  // The line keeps the Ans it was typed with (st.ans): "=" changes PC.ans, and Ans×0.2 must not be applied again.
+  function env() { return { angle: st.angle, ans: st.ans, vars: st.vars }; }
+  function hasAns(row) { return JSON.stringify(row).indexOf('"Ans"') >= 0; }
+  function setLineAns(v) { st.ans = v; store.set('calc:ans', v); }
+  function insertAns() { if (!hasAns(ed.root)) setLineAns(PC.ans); ed.insert('Ans'); }
+  function loadLine(item) { setLineAns(item.ans || PC.ans); ed.load(item.tree); st.done = false; render(); }
   function compute() {
+    // after "=" the result stays as committed until the line is edited
+    if (st.done && st.fixed) { st.value = st.fixed; st.error = null; return; }
     st.value = null; st.error = null;
     if (ed.isEmpty()) return;
     try { st.value = N.evaluate(ed.root, env()); }
@@ -921,12 +929,12 @@ header h1 b { color: var(--prefix); font-weight: 600; }
       var timer = null, longFired = false;
       row.addEventListener('pointerdown', function (ev) {
         ev.preventDefault(); longFired = false;
-        timer = setTimeout(function () { longFired = true; PC.buzz(); ed.load(item.tree); st.done = false; render(); }, 500);
+        timer = setTimeout(function () { longFired = true; PC.buzz(); loadLine(item); }, 500);
       });
       var cancel = function () { clearTimeout(timer); };
       row.addEventListener('pointerleave', cancel); row.addEventListener('pointercancel', cancel);
       row.addEventListener('pointerup', function () { cancel(); if (!longFired) { PC.buzz(); insertValue(N.revive(item.v)); } });
-      row.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { if (ev.shiftKey) { ed.load(item.tree); st.done = false; render(); } else insertValue(N.revive(item.v)); } });
+      row.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { if (ev.shiftKey) loadLine(item); else insertValue(N.revive(item.v)); } });
       histEl.appendChild(row);
     });
     histEl.querySelectorAll('.nat').forEach(scaleParens);
@@ -948,9 +956,14 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   }
 
   function commit() {
+    if (st.done && st.fixed) return; // already calculated: "=" again does nothing
+    st.fixed = null;
     compute();
     if (!st.value) { st.done = true; render(); st.done = false; return; }
-    st.history.push({ tree: JSON.parse(JSON.stringify(ed.root)), v: N.freeze(st.value) });
+    var item = { tree: JSON.parse(JSON.stringify(ed.root)), v: N.freeze(st.value) };
+    if (hasAns(ed.root)) item.ans = st.ans;
+    st.history.push(item);
+    st.fixed = st.value;
     if (st.history.length > 50) st.history = st.history.slice(-50);
     store.set('calc:history', st.history);
     PC.setAns(st.value);
@@ -1034,11 +1047,12 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     // input keys: after "=" an operator continues from Ans, anything else starts a new line
     if (st.done) {
       ed.clear();
-      if (CONTINUE.test(a)) ed.insert('Ans');
+      if (CONTINUE.test(a)) insertAns();
       st.done = false;
-    } else if (ed.isEmpty() && BINARY.test(a) && PC.ans) ed.insert('Ans');
+    } else if (ed.isEmpty() && BINARY.test(a) && PC.ans) insertAns();
     st.eng = null; st.showDec = false;
-    if (kind === 'sym') ed.insert(arg);
+    if (a === 'sym:Ans') insertAns();
+    else if (kind === 'sym') ed.insert(arg);
     else if (kind === 'fn') { var name = st.hyp && HYP[arg] ? HYP[arg] : arg; st.hyp = false; ed.insertFunc(name); }
     else if (kind === 'tpl') insertTemplate(arg);
     render();
@@ -1182,7 +1196,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     else PC.toast('Copy failed');
   });
   $('angleBtn').addEventListener('click', function () {
-    st.angle = { deg: 'rad', rad: 'gra', gra: 'deg' }[st.angle]; store.set('angle', st.angle); PC.buzz(); render();
+    st.angle = { deg: 'rad', rad: 'gra', gra: 'deg' }[st.angle]; store.set('angle', st.angle); st.fixed = null; PC.buzz(); render();
   });
 
   // hardware keyboard
