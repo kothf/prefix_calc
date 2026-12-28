@@ -145,3 +145,18 @@ test('C5–C8 AWG', () => {
   const vd = U.voltageDrop({ areaMm2: 1.5, length: 10, current: 10, supply: 12 });
   close(vd.resistance, 1.724e-8 * 20 / 1.5e-6, 1e-9);
 });
+
+test('input: curly quotes, long minus, prefix with feet-inches, signs', () => {
+  close(U.parseInput('5’ 3”', 'length', 'in'), 63);
+  close(U.parseInput("5' 3\"", 'length', 'm', -2), 160.02);
+  close(U.parseInput('−3 1/2', 'temperature', '°C'), -3.5);
+  assert.throws(() => U.parseInput('-3 1/2', 'length', 'in'), /negative/);
+  assert.throws(() => U.parseInput("5' 1/0\"", 'length', 'in'), /Div by 0/);
+});
+
+test('32 °F is exactly 0 °C; prefixed symbols are found', () => {
+  assert.strictEqual(c(32, 'temperature', '°F', '°C'), 0);
+  const f = (s) => { const r = U.findPrefixed(s); return r && [r.q.id, r.unit.id, r.e3]; };
+  assert.deepStrictEqual(f('mm'), ['length', 'm', -3]); assert.deepStrictEqual(f('kPa'), ['pressure', 'Pa', 3]);
+  assert.deepStrictEqual(f('um'), ['length', 'm', -6]); assert.strictEqual(f('psi'), null);
+});

@@ -7,6 +7,7 @@ const srv = http.createServer((q, r) => { let f = path.join(root, decodeURICompo
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(d); } }); });
 const calcChecks = require('./e2e-calc.js');
 const unitsChecks = require('./e2e-units.js');
+const modeChecks = require('./e2e-modes.js');
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? 'PASS ' : 'FAIL ') + m); };
 (async () => {
   await new Promise(r => srv.listen(8765, r));
@@ -242,6 +243,7 @@ const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ?
   const e192 = await sm.locator('#seriesSeg button[data-s="E192"]').boundingBox(); ok(e192.x + e192.width <= 310, 'iPhone SE: E192 on screen ' + (e192.x + e192.width));
   await sm.screenshot({ path: require('path').join(require('os').tmpdir(), 'prefixcalc-se-units.png') });
   await sm.click('#modeTabs button[data-mode="si"]'); await sm.screenshot({ path: require('path').join(require('os').tmpdir(), 'prefixcalc-se.png') });
+  await modeChecks(b, devices['Pixel 7'], 'http://localhost:8765/', ok);
   await b.close(); srv.close();
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASSED');
 })();

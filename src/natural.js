@@ -74,7 +74,7 @@
   // Start index of the operand that ends right before position i in row r (i if there is none).
   function operandStart(r, i) {
     var j = i;
-    while (j > 0 && (r[j - 1].t === 'pow' || (r[j - 1].t === 's' && (r[j - 1].v === '!' || r[j - 1].v === '%')))) j--;
+    while (j > 0 && (r[j - 1].t === 'pow' || r[j - 1].t === 'x10' || (r[j - 1].t === 's' && (r[j - 1].v === '!' || r[j - 1].v === '%')))) j--;
     if (j === 0) return j === i ? i : j;
     var it = r[j - 1];
     if (isDigit(it)) { while (j > 0 && isDigit(r[j - 1])) j--; return j; }
@@ -249,13 +249,16 @@
   function isInt(v) { return isExact(v) ? v.d === 1n : Number.isInteger(v.f); }
 
   // Float → exact when it is (very nearly) a whole number or a half: snaps sin 30° to 1/2 and 1e-17 to 0.
-  function snap(x, fl) {
+  // `small`: the argument itself is tiny, so a tiny result is real (sin 1e-13 ≈ 1e-13) and must not become 0.
+  function snap(x, fl, small) {
     var r2 = Math.round(x * 2);
+    if (small && r2 === 0 && x !== 0) return flt(x, fl);
     if (Math.abs(x * 2 - r2) < 1e-12 * Math.max(1, Math.abs(x)) && Math.abs(r2) < 1e15) return exact(BigInt(r2), 2n);
     return flt(x, fl);
   }
   function snapInt(x, fl) {
     var r = Math.round(x);
+    if (r === 0 && x !== 0) return flt(x, fl);
     if (Math.abs(x - r) < 1e-12 * Math.max(1, Math.abs(x)) && Math.abs(r) < 1e15) return fromInt(r);
     return flt(x, fl);
   }
@@ -275,6 +278,7 @@
   function iroot(x, k) {
     if (x < 0n) return null;
     if (x < 2n) return x;
+    if (k > 60) return null; // callers pass x < 10^15 < 2^50: no perfect power, and guess ** k could be enormous
     var guess = BigInt(Math.round(Math.pow(Number(x), 1 / k)));
     for (var c = guess - 2n; c <= guess + 2n; c++) if (c >= 0n && c ** BigInt(k) === x) return c;
     return null;
@@ -348,12 +352,12 @@
 
   var ANGLE = { deg: Math.PI / 180, rad: 1, gra: Math.PI / 200 };
   function applyFunc(name, v, env) {
-    var unit = ANGLE[env.angle || 'deg'], x = toNum(v);
+    var unit = ANGLE[env.angle || 'deg'], x = toNum(v), small = Math.abs(x * unit) < 1e-3;
     switch (name) {
-      case 'sin': return snap(Math.sin(x * unit), { sq: true });
+      case 'sin': return snap(Math.sin(x * unit), { sq: true }, small);
       case 'cos': return snap(Math.cos(x * unit), { sq: true });
       case 'tan': {
-        var s = snap(Math.sin(x * unit), { sq: true }), c = snap(Math.cos(x * unit), { sq: true });
+        var s = snap(Math.sin(x * unit), { sq: true }, small), c = snap(Math.cos(x * unit), { sq: true });
         if (toNum(c) === 0) fail('div0');
         var t = div(s, c);
         return isExact(t) ? t : snapInt(toNum(t), { sq: true });
@@ -564,7 +568,8 @@
     }
     return { p: h0, q: k0 };
   }
-  function close(a, b) { return Math.abs(a - b) <= 1e-11 * Math.max(1, Math.abs(b)); }
+  // relative, so that a small value is never taken for 0 (√(2×10⁻¹²) must not show as √0)
+  function close(a, b) { return Math.abs(a - b) <= 1e-11 * Math.abs(b); }
 
   function fracRow(n, d, sign) {
     var num = digitsRow(n.toString()), den = digitsRow(d.toString());

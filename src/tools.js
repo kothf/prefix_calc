@@ -225,7 +225,7 @@
     }
     throw new ToolError('No value gives that result. Check the numbers');
   }
-  // spec: { keys: inputs, out, fn, check?(v, missing), extra?(o) → rows, notes?(o, opts) → { key: text }, signed?: [keys] }
+  // spec: { keys: inputs, out, fn, check?(v, missing), verify?(result), extra?(o) → rows, notes?(o, opts) → { key: text }, signed?: [keys] }
   function formula(spec) {
     var all = spec.keys.concat([spec.out]);
     return function (v, opts) {
@@ -235,6 +235,7 @@
       if (spec.check) spec.check(v, m);
       o[m] = m === spec.out ? spec.fn(o) : invert(spec.fn, o, m, v[spec.out]);
       need(isFinite(o[m]), 'Values out of range');
+      if (spec.verify) spec.verify(o);
       o.extra = spec.extra ? spec.extra(o) : []; o.note = spec.notes ? spec.notes(o, opts || {}, m) : {}; o.solved = [m];
       return o;
     };
@@ -348,13 +349,16 @@
     mono: formula({ keys: ['r', 'c'], out: 't', fn: function (o) { return LN3 * o.r * o.c; } }),
     battery: formula({ keys: ['cap', 'use', 'i'], out: 'hours', fn: function (o) { return o.cap * o.use / 100 / o.i; },
       check: function (v) { if (v.use != null) need(v.use <= 100, 'Usable capacity is at most 100 %'); },
+      verify: function (o) { need(o.use <= 100 * (1 + 1e-9), 'This runtime needs more than 100 % of the capacity'); },
       extra: function (o) { return [['Runtime in days', o.hours / 24, 'd'], ['Energy at 3.7 V', o.cap * 3.7, 'Wh']]; } }),
     wavelength: formula({ keys: ['f', 'vf'], out: 'lambda', fn: function (o) { return C0 * o.vf / o.f; },
       check: function (v) { if (v.vf != null) need(v.vf <= 1, 'Velocity factor is at most 1'); },
+      verify: function (o) { need(o.vf <= 1 + 1e-9, 'This wavelength needs a velocity factor above 1. Check f and λ'); },
       extra: function (o) { return [['λ / 2', o.lambda / 2, 'm'], ['λ / 4', o.lambda / 4, 'm'], ['Period 1/f', 1 / o.f, 's']]; } }),
     // IPC-2141A surface microstrip: Z0 = 87/√(εr + 1.41) · ln(5.98h / (0.8w + t))
     microstrip: formula({ keys: ['w', 'h', 't', 'er'], out: 'z0',
       fn: function (o) { return 87 / Math.sqrt(o.er + 1.41) * Math.log(5.98 * o.h / (0.8 * o.w + o.t)); },
+      verify: function (o) { need(o.z0 > 0, 'The trace is too wide for this height: the formula gives no impedance'); },
       extra: function (o) { return [['Delay per 10 mm', 0.01 * 3.336e-9 * Math.sqrt(0.475 * o.er + 0.67), 's'], ['w / h', o.w / o.h, '']]; },
       notes: function (o) { var r = o.w / o.h; return r < 0.1 || r > 2 ? { z0: 'Formula is accurate for w/h 0.1 to 2; this is ' + Number(r.toPrecision(2)) } : {}; } }),
     adc: function (v) {

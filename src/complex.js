@@ -46,7 +46,7 @@
   }
 
   // Number with optional SI prefix or RKM code, as in SI mode: 4k7, 10n, 2.2 µ, 1e-3
-  var NUM = /^(\d+[fpnuµμmkKMGTRr]\d+|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(?: ?[fpnuµμmkKMGT](?![A-Za-zπω]))?)/;
+  var NUM = /^(\d+[fpnuµμmkKMGTRr]\d+|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(?: ?[fpnuµμmkKMGT](?![A-Za-ik-vx-z]))?)/;
 
   function tokenize(src) {
     var s = String(src).replace(/[×∙⋅·]/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/∥/g, '||').replace(/,/g, '.');

@@ -61,7 +61,7 @@ module.exports = async function calcChecks(p, ok) {
   // ENG with SI letter, send to SI
   await k('ac'); await digits('12345'); await k('eng'); ok((await res()).startsWith('12.345×103') && (await res()).endsWith('k'), 'ENG 12.345×10³ k: ' + await res());
   await k('ac'); await digits('0.0047'); await p.click('#cAlt .send');
-  ok(await p.isVisible('#mode-si') && await p.inputValue('#expr') === '10n × 100k4.7m', 'SI → button inserts 4.7m into SI: ' + await p.inputValue('#expr'));
+  ok(await p.isVisible('#mode-si') && await p.inputValue('#expr') === '10n × 100k × 4.7m', 'SI → button inserts 4.7m into SI: ' + await p.inputValue('#expr'));
   await p.fill('#expr', '10n × 100k');
   await p.click('#modeTabs button[data-mode="calc"]');
   // variables: STO then use

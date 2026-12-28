@@ -177,3 +177,10 @@ test('wavelength, battery, microstrip', () => {
   close(z, 87 / Math.sqrt(5.71) * Math.log(5.98 * 0.2 / (0.8 * 0.3 + 0.035)));
   close(T.solve('microstrip', { w: null, h: 0.2e-3, t: 35e-6, er: 4.3, z0: z }).w, 0.3e-3, 1e-9);
 });
+
+test('impossible results are errors: Z₀ below 0, usable above 100 %, VF above 1', () => {
+  assert.throws(() => T.solve('microstrip', { w: 5e-3, h: 0.2e-3, t: 35e-6, er: 4.3, z0: null }), /too wide/);
+  assert.throws(() => T.solve('battery', { cap: 1, use: null, i: 1, hours: 5 }), /100 %/);
+  assert.throws(() => T.solve('wavelength', { f: 1e8, vf: null, lambda: 30 }), /velocity factor/);
+  close(T.solve('battery', { cap: 1, use: null, i: 1, hours: 1 }).use, 100);
+});

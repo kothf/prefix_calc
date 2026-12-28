@@ -207,7 +207,10 @@
     if (q.min !== undefined && b < q.min - 1e-12) throw new UnitError('Below absolute zero');
     return b;
   }
-  function fromBase(x, b, e3) { return b / scale(x, e3) - x.o; }
+  function fromBase(x, b, e3) {
+    var v = b / scale(x, e3) - x.o;
+    return x.o && Math.abs(v) < 1e-13 * x.o ? 0 : v; // 32 °F is 0 °C, not 5.7e-14
+  }
 
   // convert(value, quantityId, fromUnitId, toUnitId, fromE3?, toE3?) → number
   function convert(v, qid, from, to, fromE3, toE3) {
@@ -227,27 +230,41 @@
 
   // ---------- input parsing ----------
   var PREFIX_AFTER_NUMBER = /(\d|\.)\s*[fpnuµμmkKMGTR](?![a-z])/;
-  // parseInput(text, quantityId, unitId) → value in that unit (before the selected prefix is applied).
+  // Symbols with a prefix, for the search: 'mm' → { unit: m, e3: -3 }. Exact case; u works as µ.
+  function findPrefixed(sym) {
+    var hit = null;
+    sym = String(sym).replace(/^[uμ]/, 'µ');
+    QUANTITIES.forEach(function (q) { q.units.forEach(function (x) {
+      prefixesFor(x).forEach(function (e) { if (!hit && e && symbol(x, e) === sym) hit = { q: q, unit: x, e3: e }; });
+    }); });
+    return hit;
+  }
+  // parseInput(text, quantityId, unitId, e3?) → value in that unit with the selected prefix e3.
   // Accepts PrefixCalc expressions (2*4.7k, 4k7), mixed fractions (3 1/2) and feet-inches (5' 3 1/2").
-  function parseInput(text, qid, uid) {
-    var s = String(text).trim(), q = quantity(qid), x = unit(q, uid);
+  function parseInput(text, qid, uid, e3) {
+    // phones type curly quotes and long minus signs
+    var s = String(text).trim().replace(/[’‘′]/g, "'").replace(/[”“″]/g, '"').replace(/[−–]/g, '-'), q = quantity(qid), x = unit(q, uid);
     need(s !== '', 'Enter a number');
+    function sign(v) {
+      if (!q.signed && q.id !== 'temperature' && v < 0) throw new UnitError('Must not be negative');
+      return v;
+    }
     var mixed = /^(-?)(\d+(?:\.\d+)?)\s+(\d+)\s*\/\s*(\d+)$/.exec(s);
     if (mixed) {
       need(+mixed[4] !== 0, 'Div by 0');
       var mv = +mixed[2] + mixed[3] / mixed[4];
-      return mixed[1] ? -mv : mv;
+      return sign(mixed[1] ? -mv : mv);
     }
     var fi = /^(\d+(?:\.\d+)?)\s*'\s*(?:(\d+(?:\.\d+)?)?(?:\s*(\d+)\s*\/\s*(\d+))?\s*(?:"|'')?)?$/.exec(s);
     if (fi && q.id === 'length') {
+      need(!fi[3] || +fi[4] !== 0, 'Div by 0');
       var inches = +fi[1] * 12 + (fi[2] ? +fi[2] : 0) + (fi[3] ? fi[3] / fi[4] : 0);
-      return fromBase(x, inches * IN, 0);
+      return fromBase(x, inches * IN, e3);
     }
     if (!x.px && PREFIX_AFTER_NUMBER.test(s.replace(/\d+e[+-]?\d+/g, '0'))) throw new UnitError('Prefix not allowed for this unit');
     var v;
     try { v = SI.evaluate(s); } catch (e) { throw new UnitError(e.message); }
-    if (!q.signed && q.id !== 'temperature' && v < 0) throw new UnitError('Must not be negative');
-    return v;
+    return sign(v);
   }
 
   // ---------- results ----------
@@ -413,7 +430,7 @@
 
   return {
     QUANTITIES: QUANTITIES, quantity: quantity, unit: unit, prefixesFor: prefixesFor, symbol: symbol,
-    convert: convert, toBase: toBase, fromBase: fromBase, autoPrefix: autoPrefix, parseInput: parseInput,
+    convert: convert, toBase: toBase, fromBase: fromBase, autoPrefix: autoPrefix, findPrefixed: findPrefixed, parseInput: parseInput,
     results: results, bestOther: bestOther, format: format, inchFraction: inchFraction, feetInches: feetInches,
     DB: DB, traceWidth: traceWidth, traceCurrent: traceCurrent,
     awg: awg, awgLabel: awgLabel, awgParse: awgParse, fromArea: fromArea, fromDiameter: fromDiameter,

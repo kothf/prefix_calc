@@ -22,6 +22,12 @@
   function asNum(n) { return onlyNums(n) ? N(ev(n, 0)) : n; }
 
   var FN = MX.FUNCS;
+  // a^b; thirds of a negative base take the real root, because ∛u is kept as u^(1/3) in canonical form
+  function rpow(a, b) {
+    var p = Math.round(b * 3);
+    if (a < 0 && p % 3 !== 0 && Math.abs(b * 3 - p) < 1e-12) return (p % 2 ? -1 : 1) * Math.pow(-a, b);
+    return Math.pow(a, b);
+  }
   function ev(n, x) {
     if (n.num != null) return n.num;
     if (n.v) return x;
@@ -33,7 +39,7 @@
       case '-': return a - ev(n.b, x);
       case '*': return a * ev(n.b, x);
       case '/': return a / ev(n.b, x);
-      case '^': return Math.pow(a, ev(n.b, x));
+      case '^': return rpow(a, ev(n.b, x));
       case '||': { var b = ev(n.b, x); return a === 0 || b === 0 ? 0 : a * b / (a + b); }
     }
     return NaN;
@@ -146,6 +152,13 @@
     A.forEach(function (a) { B2.forEach(function (b) { out.push({ c: a.c * b.c, f: normF(a.f.concat(b.f)) }); }); });
     return merge(out);
   }
+  // (bᵉ)ᵏ: an even power loses the sign of b, so √(x²) is |x|, not x (exponents may be thirds, see rpow)
+  function evenE(e) { var p = Math.round(e * 3); return Math.abs(e * 3 - p) < 1e-12 && p % 2 === 0; }
+  function powF(f, k) {
+    var e = eMul(f.e, k);
+    if (typeof f.e === 'number' && typeof e === 'number' && hasX(f.b) && f.b.fn !== 'abs' && f.b.fn !== 'exp' && f.b.fn !== 'cosh' && evenE(f.e) && !evenE(e)) return { b: F('abs', f.b), e: e };
+    return { b: f.b, e: e };
+  }
   function powT(A, e) {
     e = asNum(e);
     if (pureNum(e)) {
@@ -158,7 +171,7 @@
         if (t.c > 0 || Number.isInteger(k)) {
           var cv = Math.pow(t.c, k), cf = [];
           if (!rat(cv) && t.c > 0 && t.c !== 1) { cv = 1; cf = [{ b: N(t.c), e: k }]; }
-          return [{ c: cv, f: normF(cf.concat(t.f.map(function (f) { return { b: f.b, e: eMul(f.e, k) }; }))) }];
+          return [{ c: cv, f: normF(cf.concat(t.f.map(function (f) { return powF(f, k); }))) }];
         }
       }
       return [{ c: 1, f: [{ b: build(A), e: k }] }];
