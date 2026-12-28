@@ -38,6 +38,19 @@ module.exports = async function calcChecks(p, ok) {
   await k('ac'); await digits('6'); await k('eq'); await k('sym:×'); await digits('7');
   ok((await expr()).startsWith('Ans×7') && await res() === '42', 'operator after = continues from Ans: ' + await expr());
   await k('eq'); await digits('5'); ok(await expr() === '5', 'digit after = starts a new line');
+  // "=" shows the result once: the line is not applied again to the new Ans
+  const rows = () => p.locator('#cHistory .h-item').count();
+  await k('ac'); await digits('38500'); await k('sym:×'); await digits('12'); await k('eq'); await k('sym:×'); await digits('0.2');
+  const before = await rows(); await k('eq');
+  ok(await res() === '92400' && await rows() === before + 1, '462000 → Ans×0.2 = 92400 after =: ' + await res());
+  await k('eq'); ok(await res() === '92400' && await rows() === before + 1, 'second = changes nothing: ' + await res());
+  await p.click('#modeTabs button[data-mode="si"]'); await p.click('#modeTabs button[data-mode="calc"]');
+  ok(await res() === '92400', 'result survives a mode switch: ' + await res());
+  await k('bs'); await digits('3'); ok(await res() === '138600', 'editing the line keeps its Ans: 462000×0.3: ' + await res());
+  await k('eq'); await k('sym:÷'); await digits('2'); await k('eq'); ok(await res() === '69300', 'next operator uses the new Ans: ' + await res());
+  await k('ac'); await k('sym:Ans'); ok(await res() === '69300', 'Ans on a new line is the last result: ' + await res());
+  await k('ac'); await k('shift'); await k('sym:%'); await k('eq'); const rnd = await res(); await k('sd'); await k('sd');
+  ok(await res() === rnd, 'Ran# result does not change after =');
   // backspace: after a template moves in; at slot start unwraps
   await k('ac'); await digits('1'); await k('tpl:frac'); await digits('2'); await k('right');
   await k('bs'); ok(await p.locator('#cExpr .t-den .caret').count() === 1, '⌫ after a fraction moves into it');
