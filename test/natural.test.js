@@ -149,3 +149,21 @@ test('Fix and Sci display', () => {
   const f = N.forms(N.evaluate([N.tpl('frac', [[N.sym('7')], [N.sym('3')]])]), { mixed: true });
   assert.strictEqual(f.exact[0].v, '2'); assert.strictEqual(f.exact[1].t, 'frac');
 });
+
+test('small values are not shown as √0 or 0', () => {
+  const tiny = [N.sym('2'), N.tpl('x10', [[...'−12'].map(N.sym)])];
+  const r = N.evaluate([N.tpl('sqrt', [tiny])]);
+  assert.strictEqual(N.forms(r).exact, null);
+  assert.ok(Math.abs(N.toNum(r) / Math.sqrt(2e-12) - 1) < 1e-12);
+  const x = [N.fn('sin'), N.sym('1'), N.tpl('x10', [[...'−13'].map(N.sym)])];
+  assert.ok(Math.abs(N.toNum(N.evaluate(x, { angle: 'rad' })) / 1e-13 - 1) < 1e-9);
+  assert.strictEqual(N.toNum(N.evaluate([N.fn('sin'), ...[...'180'].map(N.sym)], {})), 0);
+});
+
+test('fraction after ×10ⁿ takes the whole number as numerator; a huge root index does not hang', () => {
+  const e = new N.Editor([N.sym('2'), N.tpl('x10', [[N.sym('3')]])]);
+  e.insertTemplate('frac'); e.insert('4');
+  assert.strictEqual(N.toNum(N.evaluate(e.root)), 500);
+  const v = N.evaluate([N.tpl('root', [[...'999999999'].map(N.sym), [N.sym('5')]])]);
+  assert.ok(Math.abs(N.toNum(v) - 1) < 1e-8);
+});

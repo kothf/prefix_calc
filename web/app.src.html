@@ -934,7 +934,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
       var cancel = function () { clearTimeout(timer); };
       row.addEventListener('pointerleave', cancel); row.addEventListener('pointercancel', cancel);
       row.addEventListener('pointerup', function () { cancel(); if (!longFired) { PC.buzz(); insertValue(N.revive(item.v)); } });
-      row.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { if (ev.shiftKey) loadLine(item); else insertValue(N.revive(item.v)); } });
+      row.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); if (ev.shiftKey) loadLine(item); else insertValue(N.revive(item.v)); } });
       histEl.appendChild(row);
     });
     histEl.querySelectorAll('.nat').forEach(scaleParens);
@@ -1202,7 +1202,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   // hardware keyboard
   var KB = { '*': 'sym:×', 'x': 'sym:×', '/': 'tpl:frac', '-': 'sym:−', '+': 'sym:+', '^': 'tpl:pow', '(': 'sym:(', ')': 'sym:)', '!': 'sym:!', '%': 'sym:%', '.': 'sym:.', ',': 'sym:.' };
   document.addEventListener('keydown', function (ev) {
-    if (PC.current !== 'calc' || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (PC.current !== 'calc' || PC.modal || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     var k = ev.key, a = null;
     if (/^[0-9]$/.test(k)) a = 'sym:' + k;
     else if (KB[k]) a = KB[k];
@@ -1245,11 +1245,24 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   // ---------- editing at the caret ----------
   function sel() { return { s: input.selectionStart == null ? input.value.length : input.selectionStart, e: input.selectionEnd == null ? input.value.length : input.selectionEnd }; }
   function setCaret(p) { try { input.setSelectionRange(p, p); } catch (e) {} }
+  // After "=" a digit, a function or a bracket at the end of the line starts a new line; an operator or a prefix
+  // continues from the result, as in Calc.
+  function startNew(txt) {
+    var r = sel();
+    if (state.done && r.s === r.e && r.e === input.value.length && /^[0-9.(√π]/.test(txt)) { input.value = ''; setCaret(0); }
+  }
   function insert(txt) {
+    startNew(txt);
     var r = sel(), v = input.value;
     input.value = v.slice(0, r.s) + txt + v.slice(r.e);
     setCaret(r.s + txt.length);
     changed();
+  }
+  // A whole value (from history or another mode): replaces a finished line, and is multiplied with a number before it
+  // instead of being glued to its digits.
+  function insertValue(v) {
+    if (state.done) { input.value = ''; setCaret(0); }
+    insert((/[0-9A-Za-zµμπ.)]\s*$/.test(input.value.slice(0, sel().s)) ? ' × ' : '') + reusable(v));
   }
   function backspace() {
     var r = sel(), v = input.value;
@@ -1260,10 +1273,10 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     }
     changed();
   }
-  function move(d) { var r = sel(); setCaret(Math.max(0, Math.min(input.value.length, (d < 0 ? r.s : r.e) + d))); }
+  function move(d) { state.done = false; var r = sel(); setCaret(Math.max(0, Math.min(input.value.length, (d < 0 ? r.s : r.e) + d))); }
 
   // ---------- evaluation & display ----------
-  function changed() { state.shift = 0; render(); }
+  function changed() { state.shift = 0; state.done = false; render(); }
 
   function render() {
     var src = input.value.trim();
@@ -1280,7 +1293,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
       SI.alternatives(v, e3, SIG).forEach(function (a) { var s = document.createElement('span'); s.textContent = a; altsEl.appendChild(s); });
       var ne = SI.nearestE(v, state.series);
       if (ne) {
-        var pct = ne.errorPct, ps = Math.abs(pct) < 0.05 ? 'exact' : (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(Math.abs(pct) < 10 ? 1 : 0) + '%';
+        var pct = ne.errorPct, ap = Math.abs(pct), ps = ap < 1e-6 ? 'exact' : (pct >= 0 ? '+' : '−') + (ap < 0.05 ? Number(ap.toPrecision(1)) : ap.toFixed(ap < 10 ? 1 : 0)) + '%';
         evalEl.innerHTML = '';
         evalEl.appendChild(document.createTextNode(state.series + ': ' + ne.label + ' '));
         var sp = document.createElement('span'); sp.className = 'pct'; sp.textContent = '(' + ps + ')'; evalEl.appendChild(sp);
@@ -1310,7 +1323,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     if (state.history.length > 50) state.history = state.history.slice(-50);
     store.set('history', state.history);
     renderHistory();
-    input.value = reusable(v); setCaret(input.value.length); changed();
+    input.value = reusable(v); setCaret(input.value.length); changed(); state.done = true;
   }
 
   function renderHistory() {
@@ -1328,8 +1341,8 @@ header h1 b { color: var(--prefix); font-weight: 600; }
       });
       var cancel = function () { clearTimeout(timer); };
       row.addEventListener('pointerleave', cancel); row.addEventListener('pointercancel', cancel);
-      row.addEventListener('pointerup', function () { cancel(); if (!longFired) { buzz(); insert(reusable(h.value)); } });
-      row.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') insert(ev.shiftKey ? h.expr : reusable(h.value)); });
+      row.addEventListener('pointerup', function () { cancel(); if (!longFired) { buzz(); insertValue(h.value); } });
+      row.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); if (ev.shiftKey) insert(h.expr); else insertValue(h.value); } });
       histEl.appendChild(row);
     });
     histEl.scrollTop = histEl.scrollHeight;
@@ -1375,13 +1388,16 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 
   // physical keyboard & typing into the field
   input.addEventListener('input', changed);
+  input.addEventListener('pointerdown', function () { state.done = false; }); // placing the cursor means editing the result
   input.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' || ev.key === '=') { ev.preventDefault(); commit(); }
     else if (ev.key === 'Escape') { ev.preventDefault(); actions.ac(); }
     else if (ev.key === '|' ) { ev.preventDefault(); insert('||'); }
+    else if (/^(Arrow|Home|End)/.test(ev.key)) state.done = false;
+    else if (ev.key.length === 1 && !ev.metaKey && !ev.ctrlKey && !ev.altKey) startNew(ev.key);
   });
   document.addEventListener('keydown', function (ev) {
-    if (PC.current !== 'si') return;
+    if (PC.current !== 'si' || PC.modal) return;
     if (document.activeElement === input || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     if (ev.key.length === 1) { ev.preventDefault(); input.focus(); insert(ev.key === '|' ? '||' : ev.key); }
     else if (ev.key === 'Backspace') { ev.preventDefault(); input.focus(); backspace(); }
@@ -1529,7 +1545,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   }
   // Units shown without SI prefixes (0.5 h, not 500 mh)
   var PLAIN = { '': 1, '×': 1, '%': 1, 'dB': 1, 'bit': 1, 'h': 1, 'd': 1, '°': 1 };
-  function plainNum(v) { return String(Number(v.toPrecision(4))); }
+  function plainNum(v) { return String(Number.isInteger(v) && Math.abs(v) < 1e15 ? v : Number(v.toPrecision(4))); } // ADC codes and levels in full
   function fmtValue(v, unit) {
     if (unit === 'hex') return '0x' + Math.round(v).toString(16).toUpperCase();
     if (unit === 'bin') return Math.round(v).toString(2);
@@ -1890,7 +1906,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   PC.register({
     id: 'si', title: 'SI', el: $('mode-si'),
     show: function () { render(); input.focus({ preventScroll: true }); },
-    accept: function (v) { insert(reusable(v)); },
+    accept: insertValue,
     clearHistory: function () { state.history = []; store.set('history', []); renderHistory(); }
   });
   PC.register({ id: 'tools', title: 'Tools', el: $('mode-tools'), show: function () { renderToolFields(); } });
@@ -1902,7 +1918,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   'use strict';
   var P = window.PROG, $ = function (id) { return document.getElementById(id); }, store = PC.store, buzz = PC.buzz;
   var st = store.get('prog', { base: 'hex', bits: 32, signed: true, expr: '0xFF AND 0x3C' });
-  var input = $('pExpr'), resEl = $('pRes'), value = null;
+  var input = $('pExpr'), resEl = $('pRes'), value = null, done = false; // done: the line is the result of "="
   var DIGITS = '0123456789ABCDEF', RADIX = P.BASES;
   function save() { st.expr = input.value; store.set('prog', st); }
   function opts() { return { base: st.base, bits: st.bits, signed: st.signed }; }
@@ -1910,12 +1926,17 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 
   function sel() { return { s: input.selectionStart == null ? input.value.length : input.selectionStart, e: input.selectionEnd == null ? input.value.length : input.selectionEnd }; }
   function setCaret(i) { try { input.setSelectionRange(i, i); } catch (e) {} }
-  function insert(txt) { var r = sel(), v = input.value; input.value = v.slice(0, r.s) + txt + v.slice(r.e); setCaret(r.s + txt.length); render(); }
+  // after "=" a digit, NOT or a bracket starts a new line, an operator continues from the result
+  function startNew(txt) {
+    var r = sel();
+    if (done && r.s === r.e && r.e === input.value.length && /^([0-9A-Fa-f(~]|NOT )/.test(txt)) { input.value = ''; setCaret(0); }
+  }
+  function insert(txt) { startNew(txt); var r = sel(), v = input.value; input.value = v.slice(0, r.s) + txt + v.slice(r.e); setCaret(r.s + txt.length); render(); }
   function backspace() {
     var r = sel(), v = input.value;
     if (r.s !== r.e) { input.value = v.slice(0, r.s) + v.slice(r.e); setCaret(r.s); }
     else if (r.s > 0) {
-      var m = v.slice(0, r.s).match(/ ?(AND|OR|XOR|NOT|MOD|ROL|ROR|<<|>>|[×÷−+]) ?$/), n = m ? m[0].length : 1;
+      var m = v.slice(0, r.s).match(/ ?(NAND|NOR|AND|XOR|OR|NOT|MOD|ROL|ROR|<<|>>>|>>|[×÷−+]) ?$/), n = m ? m[0].length : 1;
       input.value = v.slice(0, r.s - n) + v.slice(r.s); setCaret(r.s - n);
     }
     render();
@@ -1923,7 +1944,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   function setValue(v) { input.value = P.toBase(v, st.base, st.bits, st.signed); setCaret(input.value.length); render(); }
 
   function render() {
-    save();
+    save(); done = false;
     var src = input.value.trim(), f = null;
     resEl.className = '';
     value = null;
@@ -1961,8 +1982,8 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   function setBase(b) {
     if (b === st.base) return;
     buzz();
-    var v = value; st.base = b;
-    if (v != null) setValue(v); else { input.value = ''; render(); }
+    var v = value, was = done; st.base = b;
+    if (v != null) { setValue(v); done = was; } else { input.value = ''; render(); }
   }
   function paintOpts() {
     document.querySelectorAll('#pWord button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.w === st.bits)); });
@@ -1972,9 +1993,9 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     b.addEventListener('pointerdown', function (e) { e.preventDefault(); });
     b.addEventListener('click', function () {
       buzz();
-      var v = value;
+      var v = value, was = done;
       if (b.dataset.w) st.bits = +b.dataset.w; else st.signed = !!+b.dataset.s;
-      if (v != null) setValue(P.wrap(v, st.bits, st.signed)); else render();
+      if (v != null) { setValue(P.wrap(v, st.bits, st.signed)); done = was; } else render();
     });
   });
 
@@ -2013,9 +2034,10 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   function press(a) {
     if (a === 'bs') return backspace();
     if (a === 'ac') { input.value = ''; render(); return; }
-    if (a === 'eq') { if (value != null) { PC.setAns(Number(value)); setValue(value); } return; }
+    if (a === 'eq') { if (value != null) { PC.setAns(NAT.revive({ n: value.toString(), d: '1' })); setValue(value); done = true; } return; }
     if (a === 'neg') {
       var v = input.value.trim();
+      if (!v) { insert('-'); return; }
       if (value != null && /^-?[0-9A-Fa-f]+$/.test(v)) setValue(-value); else { input.value = '-(' + v + ')'; setCaret(input.value.length); render(); }
       return;
     }
@@ -2026,15 +2048,18 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     if (value == null) return;
     var text = resEl.textContent.replace(/ /g, '');
     var done = function () { PC.toast('Copied: ' + text); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { PC.toast('Copy failed'); }); else done();
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { PC.toast('Copy failed'); }); else PC.toast('Copy failed');
   });
   input.addEventListener('input', render);
+  input.addEventListener('pointerdown', function () { done = false; });
   input.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' || ev.key === '=') { ev.preventDefault(); press('eq'); }
     else if (ev.key === 'Escape') { ev.preventDefault(); press('ac'); }
+    else if (/^(Arrow|Home|End)/.test(ev.key)) done = false;
+    else if (ev.key.length === 1 && !ev.metaKey && !ev.ctrlKey && !ev.altKey) startNew(ev.key);
   });
   document.addEventListener('keydown', function (ev) {
-    if (PC.current !== 'prog' || document.activeElement === input || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (PC.current !== 'prog' || PC.modal || document.activeElement === input || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     if (ev.key.length === 1) { ev.preventDefault(); input.focus(); insert(ev.key.toUpperCase()); }
     else if (ev.key === 'Backspace') { ev.preventDefault(); input.focus(); backspace(); }
     else if (ev.key === 'Enter') { ev.preventDefault(); press('eq'); }
@@ -2043,8 +2068,9 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   input.value = st.expr || '';
   PC.register({
     id: 'prog', title: 'Prog', el: $('mode-prog'),
-    show: function () { render(); input.focus({ preventScroll: true }); setCaret(input.value.length); },
-    accept: function (v) { var n = Math.round(Number(v)); if (isFinite(n)) insert(P.toBase(BigInt(n), st.base, st.bits, st.signed)); }
+    show: function () { var was = done; render(); done = was; input.focus({ preventScroll: true }); setCaret(input.value.length); },
+    accept: function (v) { var n = Math.round(Number(v)); if (done) { input.value = ''; setCaret(0); }
+      if (isFinite(n)) insert((/[0-9A-Za-z)]\s*$/.test(input.value.slice(0, sel().s)) && !/(AND|OR|NOT|MOD|ROL|ROR)\s*$/.test(input.value.slice(0, sel().s)) ? ' × ' : '') + P.toBase(BigInt(n), st.base, st.bits, st.signed)); }
   });
   render();
 })();
@@ -2069,7 +2095,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   function save() { store.set('math', st); }
   function h(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function num(txt) { return M.value(txt); }
-  function fmt(v, unit) { if (!isFinite(v)) return String(v); return unit != null ? SI.format(v, 6) + unit : String(Number(v.toPrecision(8))); }
+  function fmt(v, unit) { if (isNaN(v)) return '—'; if (!isFinite(v)) return String(v); return unit != null ? SI.format(v, 6) + unit : String(Number(v.toPrecision(8))); }
   function status(msg) { var s = $('mStatus'); s.className = 'tool-status ' + (msg ? 'err' : 'ok'); s.textContent = msg || ''; }
   function card(title) { var c = h('section', 'result'); c.appendChild(h('h3', 'step', title)); return c; }
   function row(label, v, unit, note) {
@@ -2234,15 +2260,19 @@ header h1 b { color: var(--prefix); font-weight: 600; }
             'No antiderivative in elementary functions found' + (has(s.a) && has(s.b) ? '; the definite integral below is numeric.' : '.')));
           if (has(s.a) && has(s.b)) {
             var a = num(s.a), bb = num(s.b), v = M.integrate(f, a, bb);
-            c.appendChild(row('∫ from a to b', v)); c.appendChild(row('Mean value on [a, b]', v / (bb - a)));
+            c.appendChild(row('∫ from a to b', v)); if (bb !== a) c.appendChild(row('Mean value on [a, b]', v / (bb - a)));
           }
         } else {
           var d1 = SYM.derivative(tree), d2 = SYM.derivative(d1);
           c.appendChild(formula('f′(x)', SYM.toString(d1))); c.appendChild(formula('f″(x)', SYM.toString(d2)));
           if (has(s.x0)) {
-            var x = num(s.x0), v1 = SYM.evaluate(d1, x), v2 = SYM.evaluate(d2, x);
+            var x = num(s.x0), fx = f(x), v1 = SYM.evaluate(d1, x), v2 = SYM.evaluate(d2, x);
+            if (!isFinite(fx)) { c.appendChild(h('p', 'result-empty', 'f(x) is not defined at x = ' + s.x0.trim() + '.')); return c; }
+            var no = 'not differentiable', at = function (order) { try { return M.derivative(f, x, order); } catch (e) { return no; } };
+            if (!isFinite(v1)) v1 = at(1);
+            v2 = v1 === no ? no : isFinite(v2) ? v2 : at(2);
             var lab = ' at x = ' + s.x0.trim();
-            c.appendChild(row('f(x)' + lab, f(x))); c.appendChild(row('f′(x)' + lab, isFinite(v1) ? v1 : M.derivative(f, x))); c.appendChild(row('f″(x)' + lab, isFinite(v2) ? v2 : M.derivative(f, x, 2)));
+            c.appendChild(row('f(x)' + lab, fx)); c.appendChild(row('f′(x)' + lab, v1)); c.appendChild(row('f″(x)' + lab, v2));
           }
         }
         return c;
@@ -2318,7 +2348,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
           for (var j = 0; j <= n; j++) {
             if (j === n) g.appendChild(h('span', 'm-lab', i === 0 ? 'b' : ''));
             (function (i, j) {
-              var inp = h('input'); inp.type = 'text'; inp.inputMode = 'decimal';
+              var inp = h('input'); inp.type = 'text'; // not inputmode=decimal: that iPhone keypad has no minus and no letters for prefixes
               var isB = j === n; inp.value = isB ? (st.matrix.b[i] || '') : ((st.matrix.a[i] || [])[j] || '');
               inp.setAttribute('aria-label', isB ? 'b' + (i + 1) : 'A row ' + (i + 1) + ' column ' + (j + 1));
               inp.addEventListener('input', function () {
@@ -2338,10 +2368,12 @@ header h1 b { color: var(--prefix); font-weight: 600; }
         var wrap = h('div', 'm-body'), c = card('Result'), d = M.det(A);
         c.appendChild(row('det A', d));
         if (d !== 0) {
-          var x = M.solveLinear(A, bv);
-          x.forEach(function (v, k) { c.appendChild(row('x' + '₁₂₃₄'.charAt(k), Math.abs(v) < 1e-14 ? 0 : v)); });
-          var inv = M.inverse(A), c2 = card('Inverse A⁻¹'), m = h('div', 'm-mat'); m.style.gridTemplateColumns = 'repeat(' + n + ', auto)';
-          inv.forEach(function (r) { r.forEach(function (v) { m.appendChild(h('span', null, Math.abs(v) < 1e-14 ? '0' : String(Number(v.toPrecision(5))))); }); });
+          var x = M.solveLinear(A, bv), inv = M.inverse(A);
+          // rounding leftovers next to the largest entry are 0; small SI values are kept
+          var top = function (l) { return 1e-14 * Math.max.apply(null, l.map(Math.abs)); }, xt = top(x), it = top([].concat.apply([], inv));
+          x.forEach(function (v, k) { c.appendChild(row('x' + '₁₂₃₄'.charAt(k), Math.abs(v) < xt ? 0 : v)); });
+          var c2 = card('Inverse A⁻¹'), m = h('div', 'm-mat'); m.style.gridTemplateColumns = 'repeat(' + n + ', auto)';
+          inv.forEach(function (r) { r.forEach(function (v) { m.appendChild(h('span', null, Math.abs(v) < it ? '0' : String(Number(v.toPrecision(5))))); }); });
           c2.appendChild(m); wrap.appendChild(c); wrap.appendChild(c2);
         } else { c.appendChild(h('p', 'result-empty', 'det A = 0: the matrix has no inverse and A·x = b has no unique solution.')); wrap.appendChild(c); }
         return wrap;
@@ -2476,9 +2508,9 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   // ---------- Convert ----------
   function other(sys) { return sys === 'metric' ? 'imperial' : 'metric'; }
   function renderQs() {
-    var f = $('uSearch').value.trim().toLowerCase(), box = $('uQs'), html = '';
+    var f = $('uSearch').value.trim().toLowerCase(), box = $('uQs'), html = '', pre = U.findPrefixed($('uSearch').value.trim());
     U.QUANTITIES.forEach(function (q) {
-      var hit = !f || q.name.toLowerCase().indexOf(f) >= 0 || q.units.some(function (x) { return x.sym.toLowerCase().indexOf(f) >= 0 || x.name.toLowerCase().indexOf(f) >= 0; });
+      var hit = !f || (pre && pre.q === q) || q.name.toLowerCase().indexOf(f) >= 0 || q.units.some(function (x) { return x.sym.toLowerCase().indexOf(f) >= 0 || x.name.toLowerCase().indexOf(f) >= 0; });
       if (hit) html += '<button class="chip" data-q="' + q.id + '" aria-pressed="' + (q.id === st.q) + '">' + esc(q.name) + '</button>';
     });
     box.innerHTML = html || '<span class="u-note2">No quantity or unit matches “' + esc($('uSearch').value.trim()) + '”.</span>';
@@ -2486,7 +2518,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   }
   function renderFavs() {
     $('uFavs').innerHTML = st.favs.map(function (f, i) {
-      try { var q = U.quantity(f.q); return '<button class="chip" data-fav="' + i + '" title="' + esc(q.name) + '">★ ' + esc(U.unit(q, f.u).sym) + ' → ' + esc(U.unit(q, f.to).sym) + '</button>'; } catch (e) { return ''; }
+      try { var q = U.quantity(f.q); return '<button class="chip" data-fav="' + i + '" title="' + esc(q.name) + '">★ ' + esc(U.symbol(U.unit(q, f.u), f.e3)) + ' → ' + esc(U.unit(q, f.to).sym) + '</button>'; } catch (e) { return ''; }
     }).join('');
   }
   function renderSelects() {
@@ -2513,7 +2545,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     if (!st.text.trim()) { status.textContent = 'Enter a value to convert.'; list.innerHTML = ''; $('uBest').hidden = true; return; }
     var v, rows, best, b;
     try {
-      v = U.parseInput(st.text, q.id, x.id);
+      v = U.parseInput(st.text, q.id, x.id, st.e3);
       b = U.toBase(q, x, v, st.e3);
       rows = U.results(q.id, v, x.id, st.e3, { system: st.sys });
       best = U.bestOther(q.id, v, x.id, st.e3, st.pref[q.id + ':' + other(x.sys)]);
@@ -2527,7 +2559,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     $('uBestLbl').textContent = (best.unit.sys === 'metric' ? 'Metric' : 'Imperial') + ' · best fit';
     $('uBestVal').innerHTML = esc(num(best.value)) + ' ' + symHtml(best.unit, best.e3);
     $('uBestNote').textContent = lengthNote(best, b);
-    var key = q.id + '|' + x.id + '|' + best.unit.id, starred = st.favs.some(function (f) { return f.q + '|' + f.u + '|' + f.to === key; });
+    var key = favKey({ q: q.id, u: x.id, to: best.unit.id, e3: st.e3 }), starred = st.favs.some(function (f) { return favKey(f) === key; });
     $('uStar').setAttribute('aria-pressed', String(starred)); $('uStar').textContent = starred ? '★' : '☆';
     var html = '';
     ['metric', 'imperial'].forEach(function (s) {
@@ -2556,22 +2588,26 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     if (document.activeElement !== $('uVal')) $('uVal').value = st.text;
     renderQs(); renderFavs(); renderSelects(); compute();
   }
-  function pickQuantity(id, unitId) {
+  function favKey(f) { return [f.q, f.u, f.to, f.e3 || 0].join('|'); }
+  function pickQuantity(id, unitId, e3) {
     var q = U.quantity(id);
-    st.q = id; st.u = unitId || q.units[0].id; st.e3 = unitId ? 0 : (q.units[0].base || 0);
+    st.q = id; st.u = unitId || q.units[0].id; st.e3 = unitId ? (e3 || 0) : (q.units[0].base || 0);
     save(); renderConvert();
   }
   $('uQs').addEventListener('click', function (e) { var b = e.target.closest('[data-q]'); if (b) { buzz(); pickQuantity(b.dataset.q); } });
   $('uFavs').addEventListener('click', function (e) {
     var b = e.target.closest('[data-fav]'); if (!b) return;
     var f = st.favs[+b.dataset.fav]; buzz();
-    st.pref[f.q + ':' + U.unit(f.q, f.to).sys] = f.to; pickQuantity(f.q, f.u);
+    st.pref[f.q + ':' + U.unit(f.q, f.to).sys] = f.to; pickQuantity(f.q, f.u, f.e3);
   });
   $('uSearch').addEventListener('input', function () {
     var s = this.value.trim(), hit = null;
     if (s) U.QUANTITIES.forEach(function (q) { q.units.forEach(function (x) { if (!hit && x.sym === s) hit = [q.id, x.id]; }); });
+    // exact symbol, then a prefixed one (mm, kPa, kW), then the symbol in any case
+    var pre = s && !hit ? U.findPrefixed(s) : null;
+    if (pre) hit = [pre.q.id, pre.unit.id, pre.e3];
     if (s && !hit) U.QUANTITIES.forEach(function (q) { q.units.forEach(function (x) { if (!hit && x.sym.toLowerCase() === s.toLowerCase()) hit = [q.id, x.id]; }); });
-    if (hit && (hit[0] !== st.q || hit[1] !== st.u)) { st.q = hit[0]; st.u = hit[1]; st.e3 = 0; save(); renderSelects(); compute(); $('uDen').hidden = st.q !== 'length'; }
+    if (hit && (hit[0] !== st.q || hit[1] !== st.u || (hit[2] || 0) !== st.e3)) { st.q = hit[0]; st.u = hit[1]; st.e3 = hit[2] || 0; save(); renderSelects(); compute(); $('uDen').hidden = st.q !== 'length'; }
     renderQs();
   });
   $('uVal').addEventListener('input', function () { st.text = this.value; save(); compute(); });
@@ -2595,10 +2631,10 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   });
   $('uStar').addEventListener('click', function () {
     if (!last) return; buzz();
-    var key = last.q.id + '|' + last.x.id + '|' + last.best.unit.id, i = -1;
-    st.favs.forEach(function (f, j) { if (f.q + '|' + f.u + '|' + f.to === key) i = j; });
+    var key = favKey({ q: last.q.id, u: last.x.id, to: last.best.unit.id, e3: st.e3 }), i = -1;
+    st.favs.forEach(function (f, j) { if (favKey(f) === key) i = j; });
     if (i >= 0) { st.favs.splice(i, 1); PC.toast('Removed from starred'); }
-    else { st.favs.push({ q: last.q.id, u: last.x.id, to: last.best.unit.id }); st.pref[last.q.id + ':' + last.best.unit.sys] = last.best.unit.id; PC.toast('Starred'); }
+    else { st.favs.push({ q: last.q.id, u: last.x.id, to: last.best.unit.id, e3: st.e3 }); st.pref[last.q.id + ':' + last.best.unit.sys] = last.best.unit.id; PC.toast('Starred'); }
     save(); renderFavs(); compute();
   });
   [['uSys', 'sys', false], ['uSig', 'sig', true], ['uDen', 'den', true]].forEach(function (s) {
@@ -3019,9 +3055,9 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   }
   function open(which) {
     if (which) tab = which;
-    box.hidden = false; render(); $('xtraTitle').focus();
+    box.hidden = false; PC.modal = true; render(); $('xtraTitle').focus();
   }
-  function close() { box.hidden = true; $('hapticBtn').focus(); }
+  function close() { box.hidden = true; PC.modal = false; $('hapticBtn').focus(); }
   $('xtraTabs').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     PC.buzz(); tab = b.dataset.x; store.set('x:tab', tab); body.scrollTop = 0; render();

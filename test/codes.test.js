@@ -34,3 +34,9 @@ test('capacitor codes', () => {
   assert.strictEqual(v('22'), 22e-12); assert.strictEqual(v('109'), 1e-12);
   assert.strictEqual(C.encodeCap(100e-9).code, '104'); assert.strictEqual(C.encodeCap(4.7e-12).code, '4R7'); assert.strictEqual(C.encodeCap(22e-12).code, '220');
 });
+
+test('capacitor: F after a prefix is farad, not the 1 % letter; 9.96 pF rounds to code 100', () => {
+  assert.strictEqual(C.decodeCap('100nF').tol, null); assert.strictEqual(C.decodeCap('4.7uF').tol, null);
+  assert.strictEqual(C.decodeCap('104F').tol, '±1 %'); assert.strictEqual(C.decodeCap('22pJ').tol, '±5 %');
+  assert.strictEqual(C.encodeCap(9.96e-12).code, '100');
+});

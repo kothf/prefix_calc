@@ -47,3 +47,12 @@ test('every antiderivative found differentiates back to f', () => {
 test('non-elementary integrals are reported as not found', () => {
   for (const f of ['sin(x)/x', 'e^(-x^2)', '1/ln(x)', 'sqrt(1+x^3)']) assert.strictEqual(S.integrate(f), null, f);
 });
+
+test('roots of negative values: ∛x works for x < 0, √(x²) is |x|', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+  near(S.evaluate(S.derivative('cbrt(x)'), -8), 1 / 12);
+  near(S.evaluate(S.integrate('cbrt(x)'), -8), 12);
+  assert.strictEqual(s(S.simplify('sqrt(x^2)')), '|x|');
+  near(S.evaluate(S.derivative('sqrt(x^2)'), -2), -1);
+  assert.strictEqual(s(S.simplify('sqrt(x^4)')), 'x²');
+});

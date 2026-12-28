@@ -157,6 +157,7 @@
     // plain number (no prefix) is pF, as printed on ceramic caps: 22 = 22 pF, 470 = 470 pF
     if (/^\d+(\.\d+)?$/.test(c)) return { value: clean(parseFloat(c) * 1e-12), tol: null, kind: 'Plain number in pF' };
     try {
+      c = c.replace(/([pnuµμm])\s*F$/, '$1'); // 100nF: F is farad here, not the ±1 % letter
       if ((m = c.match(/^(.*?)\s*([BCDFGJKMZ])$/)) && /[pnuµμ]/.test(m[1])) { tol = CAP_TOL[m[2]]; c = m[1]; }
       var v = clean(SI.evaluate(c.replace(/F$/, '')));
       return { value: v, tol: tol, kind: 'Value with prefix' };
@@ -166,7 +167,7 @@
   function encodeCap(value) {
     need(value > 0 && isFinite(value), 'Enter a positive capacitance');
     var pf = value * 1e12;
-    if (pf < 10) { var r = Number(pf.toPrecision(2)); return { code: rkm(pf, 2), value: clean(r * 1e-12), exact: Math.abs(r / pf - 1) < 1e-9 }; }
+    if (Number(pf.toPrecision(2)) < 10) { var r = Number(pf.toPrecision(2)); return { code: rkm(pf, 2), value: clean(r * 1e-12), exact: Math.abs(r / pf - 1) < 1e-9 }; }
     var rr = Number(pf.toPrecision(2)), e = Math.floor(Math.log10(rr)) - 1, mant = Math.round(rr / Math.pow(10, e));
     need(e <= 7, 'Too large for a 3-digit code');
     return { code: String(mant) + e, value: clean(mant * Math.pow(10, e) * 1e-12), exact: Math.abs(rr / pf - 1) < 1e-9 };

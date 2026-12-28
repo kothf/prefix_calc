@@ -34,3 +34,8 @@ test('series and parallel RLC', () => {
   const rc = X.rlc(1e3, 1e3, null, 1e-6, 'series'); close(rc.phase, -Math.atan(1 / (2 * Math.PI)) / Math.PI * 180);
   const eq = X.equivalent(X.C(10, -159.15494309189535), 1e3); close(eq.c, 1e-6, 1e-9);
 });
+
+test('a prefix may stand right before j or ω', () => {
+  zc(X.evaluate('10kj'), 0, 10e3);
+  zc(X.evaluate('2kω', { f: 1 }), 4e3 * Math.PI, 0);
+});
