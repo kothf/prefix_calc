@@ -1245,7 +1245,14 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   // ---------- editing at the caret ----------
   function sel() { return { s: input.selectionStart == null ? input.value.length : input.selectionStart, e: input.selectionEnd == null ? input.value.length : input.selectionEnd }; }
   function setCaret(p) { try { input.setSelectionRange(p, p); } catch (e) {} }
+  // After "=" a digit, a function or a bracket at the end of the line starts a new line; an operator or a prefix
+  // continues from the result, as in Calc.
+  function startNew(txt) {
+    var r = sel();
+    if (state.done && r.s === r.e && r.e === input.value.length && /^[0-9.(√π]/.test(txt)) { input.value = ''; setCaret(0); }
+  }
   function insert(txt) {
+    startNew(txt);
     var r = sel(), v = input.value;
     input.value = v.slice(0, r.s) + txt + v.slice(r.e);
     setCaret(r.s + txt.length);
@@ -1266,7 +1273,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     }
     changed();
   }
-  function move(d) { var r = sel(); setCaret(Math.max(0, Math.min(input.value.length, (d < 0 ? r.s : r.e) + d))); }
+  function move(d) { state.done = false; var r = sel(); setCaret(Math.max(0, Math.min(input.value.length, (d < 0 ? r.s : r.e) + d))); }
 
   // ---------- evaluation & display ----------
   function changed() { state.shift = 0; state.done = false; render(); }
@@ -1381,10 +1388,13 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 
   // physical keyboard & typing into the field
   input.addEventListener('input', changed);
+  input.addEventListener('pointerdown', function () { state.done = false; }); // placing the cursor means editing the result
   input.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' || ev.key === '=') { ev.preventDefault(); commit(); }
     else if (ev.key === 'Escape') { ev.preventDefault(); actions.ac(); }
     else if (ev.key === '|' ) { ev.preventDefault(); insert('||'); }
+    else if (/^(Arrow|Home|End)/.test(ev.key)) state.done = false;
+    else if (ev.key.length === 1 && !ev.metaKey && !ev.ctrlKey && !ev.altKey) startNew(ev.key);
   });
   document.addEventListener('keydown', function (ev) {
     if (PC.current !== 'si' || PC.modal) return;
@@ -1908,7 +1918,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   'use strict';
   var P = window.PROG, $ = function (id) { return document.getElementById(id); }, store = PC.store, buzz = PC.buzz;
   var st = store.get('prog', { base: 'hex', bits: 32, signed: true, expr: '0xFF AND 0x3C' });
-  var input = $('pExpr'), resEl = $('pRes'), value = null;
+  var input = $('pExpr'), resEl = $('pRes'), value = null, done = false; // done: the line is the result of "="
   var DIGITS = '0123456789ABCDEF', RADIX = P.BASES;
   function save() { st.expr = input.value; store.set('prog', st); }
   function opts() { return { base: st.base, bits: st.bits, signed: st.signed }; }
@@ -1916,7 +1926,12 @@ header h1 b { color: var(--prefix); font-weight: 600; }
 
   function sel() { return { s: input.selectionStart == null ? input.value.length : input.selectionStart, e: input.selectionEnd == null ? input.value.length : input.selectionEnd }; }
   function setCaret(i) { try { input.setSelectionRange(i, i); } catch (e) {} }
-  function insert(txt) { var r = sel(), v = input.value; input.value = v.slice(0, r.s) + txt + v.slice(r.e); setCaret(r.s + txt.length); render(); }
+  // after "=" a digit, NOT or a bracket starts a new line, an operator continues from the result
+  function startNew(txt) {
+    var r = sel();
+    if (done && r.s === r.e && r.e === input.value.length && /^([0-9A-Fa-f(~]|NOT )/.test(txt)) { input.value = ''; setCaret(0); }
+  }
+  function insert(txt) { startNew(txt); var r = sel(), v = input.value; input.value = v.slice(0, r.s) + txt + v.slice(r.e); setCaret(r.s + txt.length); render(); }
   function backspace() {
     var r = sel(), v = input.value;
     if (r.s !== r.e) { input.value = v.slice(0, r.s) + v.slice(r.e); setCaret(r.s); }
@@ -1929,7 +1944,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   function setValue(v) { input.value = P.toBase(v, st.base, st.bits, st.signed); setCaret(input.value.length); render(); }
 
   function render() {
-    save();
+    save(); done = false;
     var src = input.value.trim(), f = null;
     resEl.className = '';
     value = null;
@@ -1967,8 +1982,8 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   function setBase(b) {
     if (b === st.base) return;
     buzz();
-    var v = value; st.base = b;
-    if (v != null) setValue(v); else { input.value = ''; render(); }
+    var v = value, was = done; st.base = b;
+    if (v != null) { setValue(v); done = was; } else { input.value = ''; render(); }
   }
   function paintOpts() {
     document.querySelectorAll('#pWord button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.w === st.bits)); });
@@ -1978,9 +1993,9 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     b.addEventListener('pointerdown', function (e) { e.preventDefault(); });
     b.addEventListener('click', function () {
       buzz();
-      var v = value;
+      var v = value, was = done;
       if (b.dataset.w) st.bits = +b.dataset.w; else st.signed = !!+b.dataset.s;
-      if (v != null) setValue(P.wrap(v, st.bits, st.signed)); else render();
+      if (v != null) { setValue(P.wrap(v, st.bits, st.signed)); done = was; } else render();
     });
   });
 
@@ -2019,7 +2034,7 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   function press(a) {
     if (a === 'bs') return backspace();
     if (a === 'ac') { input.value = ''; render(); return; }
-    if (a === 'eq') { if (value != null) { PC.setAns(NAT.revive({ n: value.toString(), d: '1' })); setValue(value); } return; }
+    if (a === 'eq') { if (value != null) { PC.setAns(NAT.revive({ n: value.toString(), d: '1' })); setValue(value); done = true; } return; }
     if (a === 'neg') {
       var v = input.value.trim();
       if (!v) { insert('-'); return; }
@@ -2036,9 +2051,12 @@ header h1 b { color: var(--prefix); font-weight: 600; }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { PC.toast('Copy failed'); }); else PC.toast('Copy failed');
   });
   input.addEventListener('input', render);
+  input.addEventListener('pointerdown', function () { done = false; });
   input.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' || ev.key === '=') { ev.preventDefault(); press('eq'); }
     else if (ev.key === 'Escape') { ev.preventDefault(); press('ac'); }
+    else if (/^(Arrow|Home|End)/.test(ev.key)) done = false;
+    else if (ev.key.length === 1 && !ev.metaKey && !ev.ctrlKey && !ev.altKey) startNew(ev.key);
   });
   document.addEventListener('keydown', function (ev) {
     if (PC.current !== 'prog' || PC.modal || document.activeElement === input || ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -2050,8 +2068,9 @@ header h1 b { color: var(--prefix); font-weight: 600; }
   input.value = st.expr || '';
   PC.register({
     id: 'prog', title: 'Prog', el: $('mode-prog'),
-    show: function () { render(); input.focus({ preventScroll: true }); setCaret(input.value.length); },
-    accept: function (v) { var n = Math.round(Number(v)); if (isFinite(n)) insert((/[0-9A-Za-z)]\s*$/.test(input.value.slice(0, sel().s)) && !/(AND|OR|NOT|MOD|ROL|ROR)\s*$/.test(input.value.slice(0, sel().s)) ? ' × ' : '') + P.toBase(BigInt(n), st.base, st.bits, st.signed)); }
+    show: function () { var was = done; render(); done = was; input.focus({ preventScroll: true }); setCaret(input.value.length); },
+    accept: function (v) { var n = Math.round(Number(v)); if (done) { input.value = ''; setCaret(0); }
+      if (isFinite(n)) insert((/[0-9A-Za-z)]\s*$/.test(input.value.slice(0, sel().s)) && !/(AND|OR|NOT|MOD|ROL|ROR)\s*$/.test(input.value.slice(0, sel().s)) ? ' × ' : '') + P.toBase(BigInt(n), st.base, st.bits, st.signed)); }
   });
   render();
 })();
